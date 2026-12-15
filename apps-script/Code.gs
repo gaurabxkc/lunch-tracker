@@ -1,31 +1,25 @@
 /**
- * Lunch Tracker — Google Apps Script Web App Backend
+ * Lunch Tracker — Google Apps Script Web App Backend (v2: Per-User Auth)
  * Bound to: "Lunch Tracker Data" spreadsheet
  *
- * Setup:
- * 1. Open "Lunch Tracker Data" -> Extensions -> Apps Script
- * 2. Paste this file into Code.gs and save
- * 3. Go to Project Settings (gear icon) -> Script Properties -> Add property:
- *      Key:   ADMIN_PIN
- *      Value: <your numeric PIN>
- * 4. Click Deploy -> New deployment -> Web app
- *      Execute as: Me
- *      Who has access: Anyone
- * 5. Copy the Web App URL into config.js in the PWA repo.
+ * Auth:
+ * - Admin: username "gxkc" + ADMIN_PIN stored in Script Properties
+ * - Friends: username (or first name, case-insensitive) + 4-digit pin in Sheet1!E
+ *   Friends ONLY receive their own balance and their own filtered log amounts.
  */
 
 const SHEET_LOGS = "Logs";
 const SHEET_FDATA = "FData";
+const SHEET_USERS = "Sheet1";
+const ADMIN_USERNAME = "gxkc";
 const TIMEZONE = "Asia/Kathmandu";
 
-// Column mapping in Logs (1-based)
-// A: Date, B: Day, C: Me, D: Kaushal, E: Himans, F: Biraj, G: Tirtha, H: Prince, I: Remarks
 const FRIEND_COLS = [
-  { key: "kau_shal", label: "Kaushal", col: 4 },
-  { key: "himans",   username: "_himans", label: "Himans", col: 5 },
-  { key: "b_raj",    label: "Biraj",   col: 6 },
-  { key: "tirtha",   username: "_tirtha_", label: "Tirtha", col: 7 },
-  { key: "prince",   label: "Prince",  col: 8 },
+  { key: "kau_shal", username: "kau_shal", label: "Kaushal", col: 4 },
+  { key: "himans",   username: "_himans",  label: "Himans",  col: 5 },
+  { key: "b_raj",    username: "b_raj",    label: "Biraj",   col: 6 },
+  { key: "tirtha",   username: "_tirtha_", label: "Tirtha",  col: 7 },
+  { key: "prince",   username: "prince",   label: "Prince",  col: 8 },
 ];
 
 function jsonResponse(payload) {
@@ -44,7 +38,6 @@ function getBalances(ss) {
   const lastRow = sheet.getLastRow();
   if (lastRow < 2) return [];
 
-  // Columns B..E: username, full_name, nbalance, withdrawn
   const values = sheet.getRange(2, 2, lastRow - 1, 4).getValues();
   const result = [];
   for (let i = 0; i < values.length; i++) {
@@ -66,6 +59,70 @@ function getBalances(ss) {
   return result;
 }
 
+function getUserCredentials(ss) {
+  const sheet = ss.getSheetByName(SHEET_USERS);
+  if (!sheet) return [];
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return [];
+  // Columns A..E: full_name, username, balance, deposited, pin
+  const values = sheet.getRange(2, 1, lastRow - 1, 5).getValues();
+  const users = [];
+  for (let i = 0; i < values.length; i++) {
+    const [fullName, username, , , pin] = values[i];
+    const uname = String(username || "").trim();
+    if (!uname) continue;
+    const meta = FRIEND_COLS.find(
+      (f) => f.key === uname || f.username === uname
+    );
+    const label = meta ? meta.label : String(fullName || uname).split(" ")[0];
+    users.push({
+      key: meta ? meta.key : uname,
+      username: uname,
+      label,
+      fullName: String(fullName || label),
+      pin: String(pin || "").trim(),
+    });
+  }
+  return users;
+}
+
+function authenticate(ss, usernameRaw, pinRaw) {
+  const uname = String(usernameRaw || "").trim().toLowerCase();
+  const pin = String(pinRaw || "").trim();
+  if (!uname || !pin) {
+    return { ok: false, error: "Username and PIN are required" };
+  }
+
+  // Admin check
+  if (uname === ADMIN_USERNAME || uname === "admin") {
+    const expected = getAdminPin();
+    if (!expected) {
+      return { ok: false, error: "ADMIN_PIN not configured in Script Properties" };
+    }
+    if (pin !== String(expected).trim()) {
+      return { ok: false, error: "Invalid username or PIN" };
+    }
+    return {
+      ok: true,
+      role: "admin",
+      user: { key: "admin", username: ADMIN_USERNAME, label: "Admin", fullName: "Admin" },
+    };
+  }
+
+  // Friend check (matches Sheet1 username OR first name label, case-insensitive)
+  const users = getUserCredentials(ss);
+  const found = users.find(
+    (u) =>
+      u.username.toLowerCase() === uname ||
+      u.label.toLowerCase() === uname ||
+      u.key.toLowerCase() === uname
+  );
+  if (!found || !found.pin || found.pin !== pin) {
+    return { ok: false, error: "Invalid username or PIN" };
+  }
+  return { ok: true, role: "user", user: found };
+}
+
 function formatCellDate(val) {
   if (!val) return "";
   if (Object.prototype.toString.call(val) === "[object Date]" && !isNaN(val)) {
@@ -74,13 +131,13 @@ function formatCellDate(val) {
   return String(val).trim();
 }
 
-function getRecentLogs(ss, limit) {
+function getRecentLogs(ss, limit, onlyFriendKey) {
   const sheet = ss.getSheetByName(SHEET_LOGS);
   if (!sheet) return [];
   const lastRow = sheet.getLastRow();
   if (lastRow < 2) return [];
 
-  const maxScan = Math.min(lastRow - 1, 200);
+  const maxScan = Math.min(lastRow - 1, 250);
   const startRow = lastRow - maxScan + 1;
   const values = sheet.getRange(startRow, 1, maxScan, 9).getValues();
 
@@ -90,54 +147,84 @@ function getRecentLogs(ss, limit) {
     const rowIndex = startRow + i;
     const dateStr = formatCellDate(row[0]);
     const dayStr = String(row[1] || "").trim();
-    const meVal = Number(row[2]) || 0;
-
-    const amounts = {};
-    let hasAnyAmount = meVal !== 0;
-    for (let f = 0; f < FRIEND_COLS.length; f++) {
-      const fc = FRIEND_COLS[f];
-      const v = Number(row[fc.col - 1]) || 0;
-      if (v !== 0) {
-        amounts[fc.key] = v;
-        hasAnyAmount = true;
-      }
-    }
     const remarks = String(row[8] || "").trim();
 
-    if (!hasAnyAmount && !remarks) continue;
-
-    items.push({
-      rowIndex,
-      date: dateStr,
-      day: dayStr,
-      me: meVal,
-      amounts,
-      remarks,
-    });
+    if (onlyFriendKey) {
+      // Friend view: return ONLY rows involving this friend, with ONLY their amount
+      const fc = FRIEND_COLS.find((f) => f.key === onlyFriendKey);
+      if (!fc) continue;
+      const val = Number(row[fc.col - 1]) || 0;
+      if (val === 0) continue;
+      items.push({
+        rowIndex,
+        date: dateStr,
+        day: dayStr,
+        amount: val,
+        remarks,
+      });
+    } else {
+      // Admin view: full row
+      const meVal = Number(row[2]) || 0;
+      const amounts = {};
+      let hasAnyAmount = meVal !== 0;
+      for (let f = 0; f < FRIEND_COLS.length; f++) {
+        const fc = FRIEND_COLS[f];
+        const v = Number(row[fc.col - 1]) || 0;
+        if (v !== 0) {
+          amounts[fc.key] = v;
+          hasAnyAmount = true;
+        }
+      }
+      if (!hasAnyAmount && !remarks) continue;
+      items.push({
+        rowIndex,
+        date: dateStr,
+        day: dayStr,
+        me: meVal,
+        amounts,
+        remarks,
+      });
+    }
   }
   return items;
 }
 
-function doGet(e) {
-  try {
-    const action = (e && e.parameter && e.parameter.action) || "state";
-    if (action === "ping") {
-      return jsonResponse({ ok: true, time: new Date().toISOString() });
-    }
-    const limit = Math.min(
-      Math.max(Number((e && e.parameter && e.parameter.limit) || 50), 1),
-      150
-    );
-    const ss = SpreadsheetApp.getActiveSpreadsheet();
-    return jsonResponse({
+function buildStatePayload(ss, auth, limit) {
+  const allBalances = getBalances(ss);
+  if (auth.role === "admin") {
+    return {
       ok: true,
-      balances: getBalances(ss),
-      logs: getRecentLogs(ss, limit),
+      role: "admin",
+      user: auth.user,
+      balances: allBalances,
+      logs: getRecentLogs(ss, limit, null),
       updatedAt: new Date().toISOString(),
-    });
-  } catch (err) {
-    return jsonResponse({ ok: false, error: String(err) });
+    };
   }
+  const myBal = allBalances.find((b) => b.key === auth.user.key) || {
+    key: auth.user.key,
+    username: auth.user.username,
+    label: auth.user.label,
+    fullName: auth.user.fullName,
+    balance: 0,
+  };
+  return {
+    ok: true,
+    role: "user",
+    user: myBal,
+    balances: [myBal],
+    logs: getRecentLogs(ss, limit, auth.user.key),
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+// Public GET intentionally exposes NO user balances or logs
+function doGet() {
+  return jsonResponse({
+    ok: true,
+    status: "auth_required",
+    message: "Sign in with username and PIN via POST.",
+  });
 }
 
 function doPost(e) {
@@ -145,23 +232,24 @@ function doPost(e) {
     const raw = (e && e.postData && e.postData.contents) || "{}";
     const body = JSON.parse(raw);
 
-    const expectedPin = getAdminPin();
-    if (!expectedPin) {
-      return jsonResponse({
-        ok: false,
-        error: "ADMIN_PIN is not configured in Apps Script Properties.",
-      });
-    }
-    if (String(body.pin || "").trim() !== String(expectedPin).trim()) {
-      return jsonResponse({ ok: false, error: "Invalid Admin PIN" });
-    }
-
-    const action = body.action;
-    if (action === "verify_pin") {
-      return jsonResponse({ ok: true });
-    }
-
     const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const auth = authenticate(ss, body.username, body.pin);
+    if (!auth.ok) {
+      return jsonResponse({ ok: false, error: auth.error });
+    }
+
+    const action = body.action || "state";
+    const limit = Math.min(Math.max(Number(body.limit || 60), 1), 150);
+
+    if (action === "login" || action === "state") {
+      return jsonResponse(buildStatePayload(ss, auth, limit));
+    }
+
+    // Write operations are strictly Admin-only
+    if (auth.role !== "admin") {
+      return jsonResponse({ ok: false, error: "Admin access required" });
+    }
+
     const logsSheet = ss.getSheetByName(SHEET_LOGS);
     if (!logsSheet) {
       return jsonResponse({ ok: false, error: "Logs sheet not found" });
@@ -206,13 +294,9 @@ function doPost(e) {
       logsSheet.getRange(nextRow, 1, 1, 9).setValues([row]);
       SpreadsheetApp.flush();
 
-      return jsonResponse({
-        ok: true,
-        rowIndex: nextRow,
-        balances: getBalances(ss),
-        logs: getRecentLogs(ss, 50),
-        updatedAt: new Date().toISOString(),
-      });
+      const payload = buildStatePayload(ss, auth, limit);
+      payload.rowIndex = nextRow;
+      return jsonResponse(payload);
     }
 
     if (action === "undo_entry") {
@@ -227,13 +311,9 @@ function doPost(e) {
       logsSheet.deleteRow(targetRow);
       SpreadsheetApp.flush();
 
-      return jsonResponse({
-        ok: true,
-        deletedRow: targetRow,
-        balances: getBalances(ss),
-        logs: getRecentLogs(ss, 50),
-        updatedAt: new Date().toISOString(),
-      });
+      const payload = buildStatePayload(ss, auth, limit);
+      payload.deletedRow = targetRow;
+      return jsonResponse(payload);
     }
 
     return jsonResponse({ ok: false, error: "Unknown action: " + action });

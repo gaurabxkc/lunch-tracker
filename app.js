@@ -3,14 +3,23 @@
   const CFG = window.LUNCH_CONFIG;
 
   const LS_API_URL = "lunch_api_url";
-  const LS_PIN = "lunch_admin_pin";
-  const LS_CACHE = "lunch_state_cache";
+  const LS_AUTH = "lunch_auth_v2";
+  const LS_CACHE = "lunch_state_cache_v2";
   const LS_THEME = "lunch_theme";
   const LS_FONT = "lunch_font";
 
+  function loadAuth() {
+    try {
+      const a = JSON.parse(localStorage.getItem(LS_AUTH) || "null");
+      if (a && a.username && a.pin && a.role) return a;
+    } catch (_) {}
+    return null;
+  }
+
   const state = {
     apiUrl: localStorage.getItem(LS_API_URL) || CFG.API_URL || "",
-    pin: localStorage.getItem(LS_PIN) || "",
+    auth: loadAuth(), // { username, pin, role }
+    user: null,
     balances: [],
     logs: [],
     hasLoaded: false,
@@ -25,6 +34,7 @@
     paymentFriend: CFG.FRIENDS[0].key,
     historyFilter: "all",
     historyQuery: "",
+    userSearchQuery: "",
     lastAddedRow: null,
     submitting: false,
   };
@@ -80,47 +90,7 @@
     applyTheme(next);
   }
 
-  // ==================== SKELETONS ====================
-  function renderSkeletons() {
-    $("total-owed").innerHTML = `<span class="skel-box" style="display:inline-block;width:150px;height:40px;"></span>`;
-    const list = $("balances-list");
-    list.innerHTML = Array.from({ length: 5 })
-      .map(
-        () => `
-      <div class="skel-row">
-        <div style="display:flex;align-items:center;gap:12px;">
-          <div class="skel-box" style="width:40px;height:40px;border-radius:50%;"></div>
-          <div>
-            <div class="skel-box" style="width:84px;height:14px;margin-bottom:6px;"></div>
-            <div class="skel-box" style="width:120px;height:11px;"></div>
-          </div>
-        </div>
-        <div class="skel-box" style="width:64px;height:16px;"></div>
-      </div>`
-      )
-      .join("");
-  }
-
   // ==================== API ====================
-  async function apiGet() {
-    if (!state.apiUrl) {
-      setSyncUI("Set API URL in Settings", "error");
-      return;
-    }
-    setSyncUI("Syncing...", "syncing");
-    if (!state.hasLoaded) renderSkeletons();
-    try {
-      const res = await fetch(`${state.apiUrl}?action=state&limit=60`, { method: "GET" });
-      const data = await res.json();
-      if (!data.ok) throw new Error(data.error || "Sync failed");
-      applyState(data);
-      localStorage.setItem(LS_CACHE, JSON.stringify(data));
-    } catch (err) {
-      setSyncUI("Offline", "error");
-      showToast(err.message || "Sync failed", "err");
-    }
-  }
-
   async function apiPost(payload) {
     if (!state.apiUrl) throw new Error("Apps Script URL is not configured");
     const res = await fetch(state.apiUrl, {
@@ -133,7 +103,32 @@
     return data;
   }
 
+  async function syncState() {
+    if (!state.auth) return;
+    setSyncUI("Syncing...", "syncing");
+    if (!state.hasLoaded) renderSkeletons();
+    try {
+      const data = await apiPost({
+        action: "state",
+        username: state.auth.username,
+        pin: state.auth.pin,
+        limit: 80,
+      });
+      applyState(data);
+      localStorage.setItem(LS_CACHE, JSON.stringify({ username: state.auth.username, data }));
+    } catch (err) {
+      if (String(err.message || "").toLowerCase().includes("invalid")) {
+        handleLogout();
+        showToast("Session expired — please sign in", "err");
+        return;
+      }
+      setSyncUI("Offline", "error");
+      showToast(err.message || "Sync failed", "err");
+    }
+  }
+
   function applyState(data) {
+    state.user = data.user || null;
     state.balances = data.balances || [];
     state.logs = data.logs || [];
     state.hasLoaded = true;
@@ -145,13 +140,189 @@
     });
     setSyncUI(`Updated ${t}`, "ok");
 
-    renderBalances();
-    renderDynamicPresets();
-    renderHistory();
-    updatePaymentHint();
+    if (data.role === "admin") {
+      renderBalances();
+      renderDynamicPresets();
+      renderHistory();
+      updatePaymentHint();
+    } else {
+      renderUserView();
+    }
   }
 
-  // ==================== DYNAMIC REMARK PRESETS ====================
+  // ==================== AUTH & SHELL ====================
+  function updateShellForAuth() {
+    const loggedIn = Boolean(state.auth);
+    $("auth-screen").classList.toggle("hidden", loggedIn);
+    $("app-shell").classList.toggle("hidden", !loggedIn);
+
+    if (!loggedIn) return;
+
+    const isAdmin = state.auth.role === "admin";
+    $("admin-view").classList.toggle("hidden", !isAdmin);
+    $("admin-tabbar").classList.toggle("hidden", !isAdmin);
+    $("user-view").classList.toggle("hidden", isAdmin);
+    $("admin-endpoint-section").classList.toggle("hidden", !isAdmin);
+
+    $("topbar-title").textContent = isAdmin ? "Lunch Tracker" : "My Lunch";
+    $("signed-in-as").textContent = isAdmin
+      ? `Signed in as Admin (${state.auth.username})`
+      : `Signed in as ${state.auth.username}`;
+  }
+
+  async function handleLoginSubmit(e) {
+    e.preventDefault();
+    const username = $("login-username").value.trim();
+    const pin = $("login-pin").value.trim();
+    const errEl = $("login-error");
+    errEl.classList.add("hidden");
+
+    if (!username || !pin) {
+      errEl.textContent = "Enter both username and 4-digit PIN";
+      errEl.classList.remove("hidden");
+      return;
+    }
+
+    const btn = $("btn-login");
+    btn.disabled = true;
+    btn.textContent = "Signing in...";
+
+    try {
+      const data = await apiPost({ action: "login", username, pin, limit: 80 });
+      state.auth = { username, pin, role: data.role };
+      localStorage.setItem(LS_AUTH, JSON.stringify(state.auth));
+      localStorage.setItem(LS_CACHE, JSON.stringify({ username, data }));
+      $("login-username").value = "";
+      $("login-pin").value = "";
+      updateShellForAuth();
+      applyState(data);
+      haptic(15);
+      showToast(`Welcome, ${data.user && data.user.label ? data.user.label : username}`);
+    } catch (err) {
+      errEl.textContent = err.message || "Invalid username or PIN";
+      errEl.classList.remove("hidden");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Sign in";
+    }
+  }
+
+  function handleLogout() {
+    haptic(10);
+    state.auth = null;
+    state.user = null;
+    state.balances = [];
+    state.logs = [];
+    state.hasLoaded = false;
+    state.lastAddedRow = null;
+    localStorage.removeItem(LS_AUTH);
+    localStorage.removeItem(LS_CACHE);
+    // Clear legacy keys too
+    localStorage.removeItem("lunch_admin_pin");
+    localStorage.removeItem("lunch_state_cache");
+    $("settings-modal").classList.add("hidden");
+    updateShellForAuth();
+  }
+
+  // ==================== SKELETONS ====================
+  function renderSkeletons() {
+    if (state.auth && state.auth.role === "admin") {
+      $("total-owed").innerHTML = `<span class="skel-box" style="display:inline-block;width:150px;height:40px;"></span>`;
+      $("balances-list").innerHTML = Array.from({ length: 5 })
+        .map(
+          () => `
+        <div class="skel-row">
+          <div style="display:flex;align-items:center;gap:12px;">
+            <div class="skel-box" style="width:40px;height:40px;border-radius:50%;"></div>
+            <div>
+              <div class="skel-box" style="width:84px;height:14px;margin-bottom:6px;"></div>
+              <div class="skel-box" style="width:120px;height:11px;"></div>
+            </div>
+          </div>
+          <div class="skel-box" style="width:64px;height:16px;"></div>
+        </div>`
+        )
+        .join("");
+    } else {
+      $("user-balance").innerHTML = `<span class="skel-box" style="display:inline-block;width:140px;height:40px;"></span>`;
+      $("user-history-list").innerHTML = Array.from({ length: 4 })
+        .map(
+          () => `
+        <div class="user-log-card">
+          <div class="skel-box" style="width:140px;height:15px;"></div>
+          <div class="skel-box" style="width:54px;height:15px;"></div>
+        </div>`
+        )
+        .join("");
+    }
+  }
+
+  // ==================== FRIEND PERSONAL VIEW ====================
+  function renderUserView() {
+    const u = state.user || { label: state.auth.username, fullName: "", balance: 0 };
+    const bal = Number(u.balance) || 0;
+    $("user-greeting").textContent = `Hi ${u.label}, your balance`;
+    $("user-balance").textContent = formatRs(bal);
+    $("user-fullname").textContent = u.fullName || "";
+
+    const q = state.userSearchQuery.trim().toLowerCase();
+    const filtered = state.logs.filter((log) => {
+      if (!q) return true;
+      return `${log.remarks || ""} ${log.date || ""}`.toLowerCase().includes(q);
+    });
+
+    $("user-log-count").textContent = `${filtered.length} entries`;
+    const list = $("user-history-list");
+
+    if (!filtered.length) {
+      list.innerHTML = `<div class="card padded muted" style="text-align:center;padding:28px;">No entries found</div>`;
+      return;
+    }
+
+    const groups = [];
+    const groupMap = new Map();
+    filtered.forEach((log) => {
+      const label = formatGroupDate(log.date);
+      if (!groupMap.has(label)) {
+        const g = { label, items: [], total: 0 };
+        groupMap.set(label, g);
+        groups.push(g);
+      }
+      const g = groupMap.get(label);
+      g.items.push(log);
+      g.total += Number(log.amount) || 0;
+    });
+
+    list.innerHTML = "";
+    groups.forEach((group) => {
+      const header = document.createElement("div");
+      header.className = "date-group-header";
+      const totalStr =
+        group.total !== 0 ? `${group.total > 0 ? "+" : ""}${formatRs(group.total)}` : "";
+      header.innerHTML = `
+        <span class="date-group-label">${escapeHtml(group.label)}</span>
+        <span class="date-group-total">${totalStr}</span>
+      `;
+      list.appendChild(header);
+
+      group.items.forEach((log) => {
+        const v = Number(log.amount) || 0;
+        const cls = v > 0 ? "pos" : "neg";
+        const sign = v > 0 ? "+" : "";
+        const card = document.createElement("div");
+        card.className = "user-log-card";
+        card.innerHTML = `
+          <div>
+            <div class="log-remark">${escapeHtml(log.remarks || (v < 0 ? "Payment" : "Expense"))}</div>
+          </div>
+          <div class="user-log-amount ${cls}">${sign}${formatRs(v)}</div>
+        `;
+        list.appendChild(card);
+      });
+    });
+  }
+
+  // ==================== DYNAMIC REMARK PRESETS (ADMIN) ====================
   function renderDynamicPresets() {
     const counts = new Map();
     state.logs.forEach((l) => {
@@ -180,7 +351,7 @@
     });
   }
 
-  // ==================== RENDERERS ====================
+  // ==================== ADMIN RENDERERS ====================
   function renderBalances() {
     const list = $("balances-list");
     const items = state.balances.length
@@ -270,7 +441,6 @@
     balEl.textContent = formatRs(bal);
     balEl.className = `fb-balance${bal < 0 ? " neg" : ""}`;
 
-    // Store filtered logs for Copy button
     banner._copyData = { item, bal, logs: filteredLogs.slice(0, 5) };
     banner.classList.remove("hidden");
   }
@@ -306,7 +476,7 @@
     renderFriendBanner(filtered);
 
     const undoBanner = $("undo-banner");
-    if (state.pin && state.lastAddedRow && state.logs[0] && state.logs[0].rowIndex === state.lastAddedRow) {
+    if (state.lastAddedRow && state.logs[0] && state.logs[0].rowIndex === state.lastAddedRow) {
       undoBanner.classList.remove("hidden");
       $("undo-text").textContent = `Saved: ${state.logs[0].remarks || "Expense"}`;
     } else {
@@ -318,7 +488,6 @@
       return;
     }
 
-    // Group entries by date
     const groups = [];
     const groupMap = new Map();
     filtered.forEach((log) => {
@@ -394,7 +563,7 @@
     }[c]));
   }
 
-  // ==================== ADD FORM ====================
+  // ==================== ADMIN ADD FORM ====================
   function setAddMode(mode) {
     state.addMode = mode;
     document.querySelectorAll(".seg-btn").forEach((b) => {
@@ -540,7 +709,6 @@
       }
     });
 
-    // Split chips
     const splitChips = $("split-chips");
     splitChips.innerHTML = "";
     const meChip = document.createElement("button");
@@ -576,7 +744,6 @@
       splitChips.appendChild(chip);
     });
 
-    // Payer chips
     const payerChips = $("payer-chips");
     payerChips.innerHTML = "";
     [{ key: "me", label: "Me" }, ...CFG.FRIENDS].forEach((p) => {
@@ -595,7 +762,6 @@
       payerChips.appendChild(chip);
     });
 
-    // Payment chips
     const payChips = $("payment-chips");
     payChips.innerHTML = "";
     CFG.FRIENDS.forEach((f, idx) => {
@@ -713,7 +879,6 @@
     const preview = $("entry-preview");
     const p = buildPayloadFromForm();
 
-    // Update Custom mode live total
     let customSum = Number($("custom-me").value) || 0;
     CFG.FRIENDS.forEach((f) => {
       customSum += Number($(`amt-${f.key}`).value) || 0;
@@ -748,7 +913,7 @@
   }
 
   async function handleSubmit() {
-    if (state.submitting) return;
+    if (state.submitting || !state.auth) return;
     const payload = buildPayloadFromForm();
     const hasValues = payload.me !== 0 || Object.keys(payload.amounts || {}).length > 0;
     if (!hasValues) {
@@ -765,14 +930,15 @@
     try {
       const res = await apiPost({
         action: "add_entry",
-        pin: state.pin,
+        username: state.auth.username,
+        pin: state.auth.pin,
         me: payload.me,
         amounts: payload.amounts,
         remarks: payload.remarks,
       });
       state.lastAddedRow = res.rowIndex;
       applyState(res);
-      localStorage.setItem(LS_CACHE, JSON.stringify(res));
+      localStorage.setItem(LS_CACHE, JSON.stringify({ username: state.auth.username, data: res }));
       clearForm();
       haptic([12, 30, 12]);
       showToast("Saved to Google Sheets");
@@ -786,58 +952,20 @@
     }
   }
 
-  // ==================== ADMIN UNLOCK / SETTINGS ====================
-  function updateAdminUI() {
-    const unlocked = Boolean(state.pin);
-    $("admin-lock").classList.toggle("hidden", unlocked);
-    $("admin-form").classList.toggle("hidden", !unlocked);
-    $("admin-status-text").textContent = unlocked
-      ? "Admin unlocked on this device"
-      : "Read-only mode";
-    $("btn-lock-admin").classList.toggle("hidden", !unlocked);
-  }
-
-  async function handleUnlock() {
-    const pin = $("pin-input").value.trim();
-    const errEl = $("pin-error");
-    errEl.classList.add("hidden");
-    if (!pin) {
-      errEl.textContent = "Please enter your PIN";
-      errEl.classList.remove("hidden");
-      return;
-    }
-    $("btn-unlock").disabled = true;
-    $("btn-unlock").textContent = "Checking...";
-    try {
-      await apiPost({ action: "verify_pin", pin });
-      state.pin = pin;
-      localStorage.setItem(LS_PIN, pin);
-      $("pin-input").value = "";
-      updateAdminUI();
-      haptic(15);
-      showToast("Admin unlocked");
-    } catch (err) {
-      errEl.textContent = err.message || "Incorrect PIN";
-      errEl.classList.remove("hidden");
-    } finally {
-      $("btn-unlock").disabled = false;
-      $("btn-unlock").textContent = "Unlock";
-    }
-  }
-
   async function handleUndo() {
-    if (!state.lastAddedRow || !state.pin) return;
+    if (!state.lastAddedRow || !state.auth) return;
     haptic(12);
     $("btn-undo").disabled = true;
     try {
       const res = await apiPost({
         action: "undo_entry",
-        pin: state.pin,
+        username: state.auth.username,
+        pin: state.auth.pin,
         rowIndex: state.lastAddedRow,
       });
       state.lastAddedRow = null;
       applyState(res);
-      localStorage.setItem(LS_CACHE, JSON.stringify(res));
+      localStorage.setItem(LS_CACHE, JSON.stringify({ username: state.auth.username, data: res }));
       showToast("Entry undone");
     } catch (err) {
       showToast(err.message || "Could not undo", "err");
@@ -863,14 +991,17 @@
       }
     });
 
-    try {
-      const cached = JSON.parse(localStorage.getItem(LS_CACHE) || "null");
-      if (cached && cached.balances) applyState(cached);
-    } catch (_) {}
-
     initAddForm();
     renderHistoryFilterChips();
-    updateAdminUI();
+    updateShellForAuth();
+
+    $("login-form").addEventListener("submit", handleLoginSubmit);
+    $("btn-logout").addEventListener("click", handleLogout);
+
+    $("user-search").addEventListener("input", (e) => {
+      state.userSearchQuery = e.target.value;
+      renderUserView();
+    });
 
     document.querySelectorAll(".nav-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -890,14 +1021,11 @@
       switchTab("add");
     });
 
-    // Friend banner Copy & Settle actions
     $("btn-fb-copy").addEventListener("click", async () => {
       const data = $("friend-banner")._copyData;
       if (!data) return;
       haptic(10);
-      const lines = [
-        `${data.item.label} — Lunch Balance: ${formatRs(data.bal)}`,
-      ];
+      const lines = [`${data.item.label} — Lunch Balance: ${formatRs(data.bal)}`];
       if (data.logs.length) {
         lines.push("Recent:");
         data.logs.forEach((l) => {
@@ -906,9 +1034,8 @@
           lines.push(`• ${l.remarks || "Expense"}: ${sign}${v}`);
         });
       }
-      const text = lines.join("\n");
       try {
-        await navigator.clipboard.writeText(text);
+        await navigator.clipboard.writeText(lines.join("\n"));
         showToast("Summary copied");
       } catch (_) {
         showToast("Copy unavailable", "err");
@@ -930,11 +1057,7 @@
     $("btn-theme").addEventListener("click", toggleTheme);
     $("btn-refresh").addEventListener("click", () => {
       haptic(8);
-      apiGet();
-    });
-    $("btn-unlock").addEventListener("click", handleUnlock);
-    $("pin-input").addEventListener("keydown", (e) => {
-      if (e.key === "Enter") handleUnlock();
+      syncState();
     });
     $("btn-undo").addEventListener("click", handleUndo);
 
@@ -943,7 +1066,6 @@
       renderHistory();
     });
 
-    // Settings modal + Font Family picker
     const applyFont = (font) => {
       document.documentElement.setAttribute("data-font", font);
       localStorage.setItem(LS_FONT, font);
@@ -976,22 +1098,22 @@
       localStorage.setItem(LS_API_URL, url);
       closeSettings();
       showToast("URL saved");
-      apiGet();
-    });
-
-    $("btn-lock-admin").addEventListener("click", () => {
-      state.pin = "";
-      localStorage.removeItem(LS_PIN);
-      updateAdminUI();
-      closeSettings();
-      showToast("Locked to read-only");
+      syncState();
     });
 
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("./sw.js").catch(() => {});
     }
 
-    apiGet();
+    if (state.auth) {
+      try {
+        const cached = JSON.parse(localStorage.getItem(LS_CACHE) || "null");
+        if (cached && cached.username === state.auth.username && cached.data) {
+          applyState(cached.data);
+        }
+      } catch (_) {}
+      syncState();
+    }
   }
 
   document.addEventListener("DOMContentLoaded", init);

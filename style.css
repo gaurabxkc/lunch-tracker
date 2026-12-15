@@ -1045,3 +1045,65 @@ input::placeholder { color: var(--muted); opacity: 0.7; }
   0%, 100% { opacity: 0.5; }
   50% { opacity: 1; }
 }
+
+/* Login Screen */
+.auth-screen {
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 18px;
+}
+.auth-card {
+  width: 100%;
+  max-width: 380px;
+  padding: 28px 22px 24px !important;
+}
+.auth-badge {
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  display: grid;
+  place-items: center;
+  margin-bottom: 16px;
+}
+.auth-badge svg { width: 26px; height: 26px; }
+.auth-title {
+  margin: 0 0 4px;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+.auth-sub {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+#login-pin {
+  letter-spacing: 0.3em;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+/* Single-log row for friend view */
+.user-log-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 13px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  box-shadow: var(--shadow);
+}
+.user-log-amount {
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.user-log-amount.pos { color: var(--pos); }
+.user-log-amount.neg { color: var(--neg); }
