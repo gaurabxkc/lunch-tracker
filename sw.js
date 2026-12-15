@@ -1,13 +1,15 @@
-const CACHE_NAME = "lunch-tracker-v14";
+const CACHE_NAME = "lunch-tracker-v15";
 const SHELL_ASSETS = [
   "./",
   "./index.html",
-  "./style.css?v=13",
-  "./config.js?v=13",
-  "./calc.js?v=13",
-  "./app.js?v=13",
+  "./style.css?v=15",
+  "./config.js?v=15",
+  "./calc.js?v=15",
+  "./app.js?v=15",
   "./manifest.json",
   "./icon.svg?v=14",
+  "./avatars/prince.jpg",
+  "./avatars/himans.jpg",
 ];
 
 self.addEventListener("install", (event) => {
