@@ -22,6 +22,10 @@
         var m = document.getElementById("meta-theme-color");
         if (m) m.setAttribute("content", "#0E0F0C");
       }
+      var savedPalette = localStorage.getItem("lunch_palette");
+      if (savedPalette) {
+        document.documentElement.setAttribute("data-palette", savedPalette);
+      }
       var savedFont = localStorage.getItem("lunch_font");
       if (savedFont && savedFont !== "inter") {
         document.documentElement.setAttribute("data-font", savedFont);
@@ -40,7 +44,7 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="style.css?v=20" />
+  <link rel="stylesheet" href="style.css?v=21" />
 </head>
 <body>
   <!-- ==================== LOGIN SCREEN ==================== -->
@@ -336,6 +340,26 @@
         </button>
       </div>
       <div class="modal-body">
+        <label class="field-label" style="margin-top:0;">Color Palette</label>
+        <div id="palette-options" class="palette-grid">
+          <button type="button" class="palette-opt active" data-palette="wise">
+            <span class="swatch" style="background:linear-gradient(135deg,#9FE870 50%,#163300 50%);"></span>Wise
+          </button>
+          <button type="button" class="palette-opt" data-palette="mono">
+            <span class="swatch" style="background:linear-gradient(135deg,#111111 50%,#FFFFFF 50%);"></span>Mono
+          </button>
+          <button type="button" class="palette-opt" data-palette="cobalt">
+            <span class="swatch" style="background:linear-gradient(135deg,#2563EB 50%,#93C5FD 50%);"></span>Cobalt
+          </button>
+          <button type="button" class="palette-opt" data-palette="sunset">
+            <span class="swatch" style="background:linear-gradient(135deg,#F97316 50%,#FDE047 50%);"></span>Sunset
+          </button>
+          <button type="button" class="palette-opt" data-palette="berry">
+            <span class="swatch" style="background:linear-gradient(135deg,#8B5CF6 50%,#EC4899 50%);"></span>Berry
+          </button>
+        </div>
+
+        <div class="divider"></div>
         <label class="field-label" style="margin-top:0;">Font Family</label>
         <div id="font-options" class="font-grid">
           <button type="button" class="font-opt active" data-font="inter" style="font-family:'Inter',sans-serif;">Inter</button>
@@ -366,6 +390,6 @@
 
   <script src="config.js?v=18"></script>
   <script src="calc.js?v=18"></script>
-  <script src="app.js?v=19"></script>
+  <script src="app.js?v=21"></script>
 </body>
 </html>

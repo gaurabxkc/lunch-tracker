@@ -7,6 +7,7 @@
   const LS_CACHE = "lunch_state_cache_v2";
   const LS_QUEUE = "lunch_offline_queue_v1";
   const LS_THEME = "lunch_theme";
+  const LS_PALETTE = "lunch_palette";
   const LS_FONT = "lunch_font";
 
   function loadQueue() {
@@ -1329,6 +1330,27 @@
         "https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap";
       document.head.appendChild(link);
     };
+
+    const applyPalette = (palette) => {
+      if (palette === "wise") {
+        document.documentElement.removeAttribute("data-palette");
+      } else {
+        document.documentElement.setAttribute("data-palette", palette);
+      }
+      localStorage.setItem(LS_PALETTE, palette);
+      document.querySelectorAll(".palette-opt").forEach((b) => {
+        b.classList.toggle("active", b.dataset.palette === palette);
+      });
+    };
+    const initialPalette = localStorage.getItem(LS_PALETTE) || "wise";
+    document.querySelectorAll(".palette-opt").forEach((b) => {
+      b.classList.toggle("active", b.dataset.palette === initialPalette);
+      b.addEventListener("click", () => {
+        haptic(8);
+        applyPalette(b.dataset.palette);
+        showToast(`Palette: ${b.textContent.trim()}`);
+      });
+    });
 
     const applyFont = (font) => {
       if (font !== "inter") loadExtraFonts();
