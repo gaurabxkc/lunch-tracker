@@ -1,7 +1,7 @@
 // Configure your deployed Google Apps Script Web App URL here.
 // You can also override it on any device via Settings -> API URL.
 window.LUNCH_CONFIG = {
-  API_URL: "",
+  API_URL: "https://script.google.com/macros/s/AKfycbzE4TM_TpABdpCycXxfQnSqNvVzS7whvyEyhOowbb24186pdSb6g9QOt7R8MOjUJbMW/exec",
   FRIENDS: [
     { key: "kau_shal", label: "Kaushal", fullName: "Kaushal Ghimire" },
     { key: "himans",   label: "Himans",  fullName: "Himans KC" },
