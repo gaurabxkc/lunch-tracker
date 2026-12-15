@@ -1,4 +1,4 @@
-const CACHE_NAME = "lunch-tracker-v4";
+const CACHE_NAME = "lunch-tracker-v5";
 const ASSETS = [
   "./",
   "./index.html",

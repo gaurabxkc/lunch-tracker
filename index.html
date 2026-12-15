@@ -3,19 +3,19 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta id="meta-theme-color" name="theme-color" content="#F4F4F5" />
+  <meta id="meta-theme-color" name="theme-color" content="#F2F4F7" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>KHATA // 01</title>
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>Lunch Tracker</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="icon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script>
     (function () {
-      var saved = localStorage.getItem("khata_theme");
+      var saved = localStorage.getItem("lunch_theme");
       var dark = saved ? saved === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
       if (dark) {
         document.documentElement.setAttribute("data-theme", "dark");
@@ -29,154 +29,154 @@
 <body>
   <header class="topbar">
     <div class="brand">
-      <div class="signal-badge" aria-hidden="true">
+      <h1 class="app-title">Lunch Tracker</h1>
+      <p class="subtitle">
         <span id="sync-dot" class="sync-dot"></span>
-      </div>
-      <div>
-        <h1 class="wordmark">KHATA<span class="wordmark-tag">/01</span></h1>
-        <p id="sync-status" class="subtitle">SYNC.INIT</p>
-      </div>
+        <span id="sync-status">Connecting...</span>
+      </p>
     </div>
 
     <div class="topbar-actions">
       <button id="btn-theme" class="icon-btn" title="Toggle theme" aria-label="Toggle theme">
-        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="square">
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="12" cy="12" r="4"/>
           <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
         </svg>
-        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="square">
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
           <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
         </svg>
       </button>
       <button id="btn-refresh" class="icon-btn" title="Refresh" aria-label="Refresh">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="square">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
           <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
           <polyline points="21 3 21 9 15 9"/>
         </svg>
       </button>
       <button id="btn-settings" class="icon-btn" title="Settings" aria-label="Settings">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="square">
-          <line x1="4" y1="6" x2="20" y2="6"/>
-          <line x1="4" y1="12" x2="20" y2="12"/>
-          <line x1="4" y1="18" x2="20" y2="18"/>
-          <rect x="7" y="4" width="4" height="4" fill="var(--surface)"/>
-          <rect x="13" y="10" width="4" height="4" fill="var(--surface)"/>
-          <rect x="8" y="16" width="4" height="4" fill="var(--surface)"/>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
         </svg>
       </button>
     </div>
   </header>
 
   <main id="main-content">
-    <!-- ==================== TAB 1: BALANCES ==================== -->
+    <!-- ==================== TAB 1: HOME / BALANCES ==================== -->
     <section id="tab-balances" class="tab-panel active">
-      <div class="hero-block">
-        <div class="block-meta-bar">
-          <span class="mono-tag">01 // TOTAL OUTSTANDING</span>
-          <span id="slip-date" class="mono-tag"></span>
-        </div>
+      <div class="hero-card">
+        <div class="hero-label">Total owed to you</div>
         <div id="total-owed" class="hero-amount">रु 0</div>
-        <div id="share-bar" class="share-bar" aria-hidden="true"></div>
-        <div class="hero-foot">
-          <span class="mono-sub">SELECT ACCOUNT FOR LOGS</span>
-          <span id="friends-count" class="mono-sub">05 ACTIVE</span>
+        <div class="hero-actions">
+          <button id="btn-hero-add" class="hero-cta">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+              <line x1="12" y1="5" x2="12" y2="19"/>
+              <line x1="5" y1="12" x2="19" y2="12"/>
+            </svg>
+            Add Expense
+          </button>
+          <button id="btn-hero-pay" class="hero-cta secondary">Record Payment</button>
         </div>
       </div>
 
-      <div class="section-bar">
-        <span class="mono-tag">ACCOUNTS</span>
-        <span class="mono-tag">NET BALANCE</span>
+      <div class="section-row">
+        <h2 class="section-title">Friends</h2>
+        <span id="friends-count" class="section-meta">5 people</span>
       </div>
 
-      <div id="balances-list" class="ledger-table">
+      <div id="balances-list" class="card list-card">
         <!-- Populated by app.js -->
       </div>
     </section>
 
-    <!-- ==================== TAB 2: ADD ENTRY ==================== -->
+    <!-- ==================== TAB 2: ADD EXPENSE ==================== -->
     <section id="tab-add" class="tab-panel">
       <!-- Locked state -->
-      <div id="admin-lock" class="panel-box lock-box hidden">
-        <div class="mono-tag" style="margin-bottom:10px;">AUTH // REQUIRED</div>
-        <h2 class="panel-title">ADMIN PIN</h2>
-        <p class="muted">Enter PIN once to unlock write access on this device. Friends remain read-only.</p>
+      <div id="admin-lock" class="card lock-card hidden">
+        <div class="lock-circle" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="4" y="11" width="16" height="10" rx="2.5"/>
+            <path d="M8 11V7a4 4 0 0 1 8 0v4"/>
+          </svg>
+        </div>
+        <h2 class="lock-title">Enter Admin PIN</h2>
+        <p class="muted">Unlock once on this phone to log expenses. Friends can view balances without a PIN.</p>
         <input id="pin-input" type="password" inputmode="numeric" placeholder="••••" autocomplete="off" />
-        <button id="btn-unlock" class="btn-primary">UNLOCK</button>
+        <button id="btn-unlock" class="btn-primary">Unlock</button>
         <p id="pin-error" class="error-text hidden"></p>
       </div>
 
       <!-- Unlocked Admin Entry Form -->
       <div id="admin-form" class="hidden">
         <div class="segmented" role="tablist">
-          <button class="seg-btn active" data-mode="custom">CUSTOM</button>
-          <button class="seg-btn" data-mode="split">SPLIT</button>
-          <button class="seg-btn" data-mode="payment">PAYMENT</button>
+          <button class="seg-btn active" data-mode="custom">Custom</button>
+          <button class="seg-btn" data-mode="split">Split</button>
+          <button class="seg-btn" data-mode="payment">Payment</button>
         </div>
 
         <!-- MODE A: Custom per-person amounts -->
         <div id="mode-custom" class="mode-panel active">
-          <div id="custom-inputs" class="panel-box friend-input-list"></div>
-          <div class="panel-box compact-row">
+          <div id="custom-inputs" class="card list-card"></div>
+          <div class="card compact-row">
             <div>
-              <label for="custom-me" class="row-title">ME</label>
-              <span class="mono-sub">OPTIONAL OWN COST</span>
+              <label for="custom-me" class="row-title">My share</label>
+              <span class="row-sub">Optional personal cost</span>
             </div>
-            <input id="custom-me" type="number" inputmode="decimal" step="any" placeholder="0" class="amt-input mono-input" />
+            <input id="custom-me" type="number" inputmode="decimal" step="any" placeholder="0" class="amt-input" />
           </div>
         </div>
 
         <!-- MODE B: Equal Split -->
         <div id="mode-split" class="mode-panel">
-          <div class="panel-box">
-            <div class="split-header">
-              <span class="mono-tag">AMOUNT</span>
+          <div class="card padded">
+            <div class="split-top">
               <div class="mini-toggle">
-                <button type="button" class="mini-btn active" data-split-type="total">TOTAL</button>
-                <button type="button" class="mini-btn" data-split-type="perPerson">EACH</button>
+                <button type="button" class="mini-btn active" data-split-type="total">Total Bill</button>
+                <button type="button" class="mini-btn" data-split-type="perPerson">Per Person</button>
               </div>
             </div>
-            <div class="currency-box">
-              <span class="currency-prefix">NPR</span>
-              <input id="split-amount" type="number" inputmode="decimal" step="any" placeholder="560" class="big-input mono-input" />
+            <div class="amount-box">
+              <span class="currency-sign">रु</span>
+              <input id="split-amount" type="number" inputmode="decimal" step="any" placeholder="0" class="big-input" />
             </div>
 
-            <div class="field-label">PARTICIPANTS</div>
+            <div class="field-label">Split between</div>
             <div id="split-chips" class="chip-grid"></div>
 
-            <div class="field-label">PAID BY</div>
+            <div class="field-label">Paid by</div>
             <div id="payer-chips" class="chip-grid"></div>
           </div>
         </div>
 
         <!-- MODE C: Payment / Settlement -->
         <div id="mode-payment" class="mode-panel">
-          <div class="panel-box">
-            <div class="field-label" style="margin-top:0;">RECEIVED FROM</div>
+          <div class="card padded">
+            <div class="field-label" style="margin-top:0;">Received from</div>
             <div id="payment-chips" class="chip-grid"></div>
 
-            <div class="payment-amt-row">
-              <div class="currency-box compact">
-                <span class="currency-prefix">NPR</span>
-                <input id="payment-amount" type="number" inputmode="decimal" step="any" placeholder="0" class="big-input mono-input" />
+            <div class="payment-row">
+              <div class="amount-box compact">
+                <span class="currency-sign">रु</span>
+                <input id="payment-amount" type="number" inputmode="decimal" step="any" placeholder="0" class="big-input" />
               </div>
-              <button type="button" id="btn-full-balance" class="btn-outline">FULL</button>
+              <button type="button" id="btn-full-balance" class="btn-soft">Full</button>
             </div>
-            <div id="payment-current-bal" class="settlement-calc"></div>
+            <div id="payment-current-bal" class="settlement-hint"></div>
           </div>
         </div>
 
         <!-- Shared Remarks + Presets -->
-        <div class="panel-box">
-          <label class="field-label" for="entry-remarks" style="margin-top:0;">REMARK</label>
-          <input id="entry-remarks" type="text" placeholder="khaja, momo, canteen, taxi..." />
+        <div class="card padded">
+          <label class="field-label" for="entry-remarks" style="margin-top:0;">Note</label>
+          <input id="entry-remarks" type="text" placeholder="e.g. khaja, momo, canteen, taxi" />
           <div id="remark-presets" class="preset-row"></div>
         </div>
 
         <!-- Live Preview -->
-        <div id="entry-preview" class="preview-strip hidden"></div>
+        <div id="entry-preview" class="preview-card hidden"></div>
 
         <!-- Submit -->
-        <button id="btn-submit" class="btn-primary btn-large">COMMIT ENTRY →</button>
+        <button id="btn-submit" class="btn-primary btn-large">Save Expense</button>
       </div>
     </section>
 
@@ -184,34 +184,47 @@
     <section id="tab-history" class="tab-panel">
       <div class="history-controls">
         <div class="search-wrap">
-          <span class="search-prefix">/</span>
-          <input id="history-search" type="search" placeholder="Filter remarks or date..." />
+          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <circle cx="11" cy="11" r="7"/>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          </svg>
+          <input id="history-search" type="search" placeholder="Search notes or dates..." />
         </div>
         <div id="history-filter-chips" class="preset-row"></div>
       </div>
 
       <div id="undo-banner" class="undo-banner hidden">
-        <span id="undo-text" class="mono-sub">LAST ENTRY COMMITTED</span>
-        <button id="btn-undo" class="btn-danger-sm">UNDO</button>
+        <span id="undo-text">Last entry saved</span>
+        <button id="btn-undo" class="btn-danger-sm">Undo</button>
       </div>
 
       <div id="history-list" class="history-list"></div>
     </section>
   </main>
 
-  <!-- Hardware Bottom Bar -->
-  <nav class="bottom-bar" aria-label="Primary Navigation">
-    <button class="bar-btn active" data-tab="balances">
-      <span class="bar-idx">01</span>
-      <span class="bar-label">LEDGER</span>
+  <!-- Native Bottom Tab Bar -->
+  <nav class="tabbar" aria-label="Primary Navigation">
+    <button class="nav-btn active" data-tab="balances">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1V9.5z"/>
+      </svg>
+      <span>Home</span>
     </button>
-    <button class="bar-btn bar-add" data-tab="add">
-      <span class="bar-idx">+</span>
-      <span class="bar-label">RECORD</span>
+    <button class="nav-btn nav-add" data-tab="add">
+      <span class="add-pill">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round">
+          <line x1="12" y1="5" x2="12" y2="19"/>
+          <line x1="5" y1="12" x2="19" y2="12"/>
+        </svg>
+      </span>
+      <span>Add</span>
     </button>
-    <button class="bar-btn" data-tab="history">
-      <span class="bar-idx">03</span>
-      <span class="bar-label">LOGS</span>
+    <button class="nav-btn" data-tab="history">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="9"/>
+        <polyline points="12 7 12 12 15.5 14"/>
+      </svg>
+      <span>History</span>
     </button>
   </nav>
 
@@ -219,24 +232,25 @@
   <div id="settings-modal" class="modal hidden">
     <div class="modal-backdrop"></div>
     <div class="modal-sheet">
+      <div class="modal-handle"></div>
       <div class="modal-header">
-        <span class="mono-tag">SYSTEM // CONFIG</span>
+        <h3>Settings</h3>
         <button id="btn-close-settings" class="icon-btn" aria-label="Close">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="square">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
             <line x1="18" y1="6" x2="6" y2="18"/>
             <line x1="6" y1="6" x2="18" y2="18"/>
           </svg>
         </button>
       </div>
       <div class="modal-body">
-        <label class="field-label" for="api-url-input" style="margin-top:0;">APPS SCRIPT ENDPOINT</label>
-        <input id="api-url-input" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="mono-input" style="font-size:12.5px;" />
-        <button id="btn-save-url" class="btn-primary" style="margin-top:10px;">SAVE ENDPOINT</button>
+        <label class="field-label" for="api-url-input" style="margin-top:0;">Apps Script Web App URL</label>
+        <input id="api-url-input" type="url" placeholder="https://script.google.com/macros/s/.../exec" style="font-size:13px;" />
+        <button id="btn-save-url" class="btn-primary" style="margin-top:10px;">Save URL</button>
 
-        <div class="hairline"></div>
+        <div class="divider"></div>
         <div id="admin-status-row" class="status-row">
-          <span id="admin-status-text" class="mono-sub">READ-ONLY</span>
-          <button id="btn-lock-admin" class="btn-danger-sm hidden">LOCK</button>
+          <span id="admin-status-text" class="muted">Read-only mode</span>
+          <button id="btn-lock-admin" class="btn-danger-sm hidden">Lock Admin</button>
         </div>
       </div>
     </div>
