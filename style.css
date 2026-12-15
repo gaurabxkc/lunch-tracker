@@ -1401,6 +1401,11 @@ input::placeholder { color: var(--muted); opacity: 0.7; }
 }
 .user-log-amount.pos { color: var(--pos); }
 .user-log-amount.neg { color: var(--neg); }
+.confirm-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
 .user-hero-head {
   display: flex;
   align-items: center;

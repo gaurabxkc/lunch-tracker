@@ -1,11 +1,15 @@
-const CACHE_NAME = "lunch-tracker-v22";
+importScripts("./idb.js");
+
+const CACHE_NAME = "lunch-tracker-v23";
+const SYNC_TAG = "sync-lunch-queue";
 const SHELL_ASSETS = [
   "./",
   "./index.html",
-  "./style.css?v=22",
+  "./style.css?v=23",
+  "./idb.js?v=23",
   "./config.js?v=18",
   "./calc.js?v=18",
-  "./app.js?v=21",
+  "./app.js?v=23",
   "./manifest.json",
   "./icon.svg?v=14",
   "./avatars/me.jpg?v=18",
@@ -34,6 +38,81 @@ self.addEventListener("activate", (event) => {
   self.clients.claim();
 });
 
+// ==================== BACKGROUND SYNC (RUNS EVEN WHEN APP IS CLOSED) ====================
+let swSyncRunning = false;
+
+async function syncOutboxInSW() {
+  if (swSyncRunning) return;
+  swSyncRunning = true;
+  try {
+    const meta = await self.LunchDB.getMeta();
+    if (!meta || !meta.apiUrl || !meta.username || !meta.pin || meta.role !== "admin") {
+      return;
+    }
+    const items = await self.LunchDB.getOutbox();
+    if (!items.length) return;
+
+    let syncedCount = 0;
+    let lastServerRes = null;
+
+    for (const item of items) {
+      const res = await fetch(meta.apiUrl, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({
+          action: "add_entry",
+          username: meta.username,
+          pin: meta.pin,
+          me: item.me || 0,
+          amounts: item.amounts || {},
+          remarks: item.remarks || "",
+          limit: 50,
+        }),
+      });
+      if (!res.ok) {
+        throw new Error("HTTP " + res.status);
+      }
+      const data = await res.json();
+      if (!data.ok) {
+        // Auth error: stop retrying; otherwise throw to retry later
+        if (String(data.error || "").toLowerCase().includes("invalid")) {
+          return;
+        }
+        throw new Error(data.error || "Sync error");
+      }
+      await self.LunchDB.remove(item.clientId);
+      syncedCount++;
+      lastServerRes = data;
+    }
+
+    if (syncedCount > 0) {
+      const clients = await self.clients.matchAll({ includeUncontrolled: true });
+      clients.forEach((client) => {
+        client.postMessage({
+          type: "BG_SYNC_DONE",
+          syncedCount,
+          data: lastServerRes,
+        });
+      });
+    }
+  } finally {
+    swSyncRunning = false;
+  }
+}
+
+self.addEventListener("sync", (event) => {
+  if (event.tag === SYNC_TAG) {
+    event.waitUntil(syncOutboxInSW());
+  }
+});
+
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "SYNC_NOW") {
+    event.waitUntil(syncOutboxInSW());
+  }
+});
+
+// ==================== FETCH CACHE ====================
 self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
   if (
@@ -44,7 +123,6 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // HTML navigation: network with 2.5s timeout, instant fallback to cached index.html offline
   if (event.request.mode === "navigate" || url.pathname.endsWith("/") || url.pathname.endsWith(".html")) {
     event.respondWith(
       Promise.race([
@@ -61,7 +139,6 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Static assets (CSS/JS/SVG/Fonts): instant cache-first + background revalidate
   event.respondWith(
     caches.match(event.request).then((cached) => {
       const networkFetch = fetch(event.request)

@@ -1,26 +1,52 @@
 (function () {
   const { calcEqualSplit, calcPayment, parseQuickEntry, formatRs } = window.LunchCalc;
   const CFG = window.LUNCH_CONFIG;
+  const DB = window.LunchDB;
 
   const LS_API_URL = "lunch_api_url";
   const LS_AUTH = "lunch_auth_v2";
   const LS_CACHE = "lunch_state_cache_v2";
-  const LS_QUEUE = "lunch_offline_queue_v1";
+  const LS_QUEUE_LEGACY = "lunch_offline_queue_v1";
   const LS_THEME = "lunch_theme";
   const LS_PALETTE = "lunch_palette";
   const LS_FONT = "lunch_font";
+  const SYNC_TAG = "sync-lunch-queue";
 
-  function loadQueue() {
+  async function registerBackgroundSync() {
     try {
-      const q = JSON.parse(localStorage.getItem(LS_QUEUE) || "[]");
-      return Array.isArray(q) ? q : [];
-    } catch (_) {
-      return [];
-    }
+      if ("serviceWorker" in navigator) {
+        const reg = await navigator.serviceWorker.ready;
+        if (reg && "sync" in reg) {
+          await reg.sync.register(SYNC_TAG);
+        }
+      }
+    } catch (_) {}
   }
 
-  function saveQueue(q) {
-    localStorage.setItem(LS_QUEUE, JSON.stringify(q));
+  async function syncAuthToIDB() {
+    if (!DB) return;
+    try {
+      if (state.auth && state.apiUrl) {
+        await DB.saveMeta({
+          apiUrl: state.apiUrl,
+          username: state.auth.username,
+          pin: state.auth.pin,
+          role: state.auth.role,
+        });
+      }
+    } catch (_) {}
+  }
+
+  async function migrateLegacyQueue() {
+    try {
+      const legacy = JSON.parse(localStorage.getItem(LS_QUEUE_LEGACY) || "[]");
+      if (Array.isArray(legacy) && legacy.length && DB) {
+        for (const item of legacy) {
+          await DB.enqueue({ ...item, createdAt: item.createdAt || Date.now() });
+        }
+        localStorage.removeItem(LS_QUEUE_LEGACY);
+      }
+    } catch (_) {}
   }
 
   function loadAuth() {
@@ -119,8 +145,8 @@
     );
   }
 
-  function updateOfflineStatus() {
-    const q = loadQueue();
+  async function updateOfflineStatus() {
+    const q = DB ? await DB.getOutbox() : [];
     if (q.length > 0) {
       setSyncUI(
         navigator.onLine ? `${q.length} pending sync` : `Offline · ${q.length} pending`,
@@ -136,8 +162,8 @@
   }
 
   async function flushOfflineQueue() {
-    if (!state.auth || state.auth.role !== "admin" || !navigator.onLine) return false;
-    let queue = loadQueue();
+    if (!state.auth || state.auth.role !== "admin" || !navigator.onLine || !DB) return false;
+    const queue = await DB.getOutbox();
     if (!queue.length) return false;
     if (flushOfflineQueue._busy) return false;
 
@@ -147,8 +173,7 @@
     let lastServerRes = null;
 
     try {
-      while (queue.length > 0) {
-        const item = queue[0];
+      for (const item of queue) {
         const res = await apiPost({
           action: "add_entry",
           username: state.auth.username,
@@ -158,8 +183,7 @@
           remarks: item.remarks,
           limit: 50,
         });
-        queue.shift();
-        saveQueue(queue);
+        await DB.remove(item.clientId);
         syncedCount++;
         lastServerRes = res;
       }
@@ -173,7 +197,8 @@
       }
       return true;
     } catch (err) {
-      updateOfflineStatus();
+      await registerBackgroundSync();
+      await updateOfflineStatus();
       return false;
     } finally {
       flushOfflineQueue._busy = false;
@@ -216,10 +241,11 @@
   async function syncState() {
     if (!state.auth) return;
     if (!navigator.onLine) {
-      updateOfflineStatus();
+      await updateOfflineStatus();
       return;
     }
-    if (loadQueue().length > 0) {
+    const pending = DB ? await DB.getOutbox() : [];
+    if (pending.length > 0) {
       const flushed = await flushOfflineQueue();
       if (flushed) return;
     }
@@ -240,7 +266,7 @@
         showToast("Session expired — please sign in", "err");
         return;
       }
-      if (!updateOfflineStatus()) {
+      if (!(await updateOfflineStatus())) {
         setSyncUI("Offline · cached", "pending");
       }
     }
@@ -318,6 +344,7 @@
       state.auth = { username, pin, role: data.role };
       localStorage.setItem(LS_AUTH, JSON.stringify(state.auth));
       localStorage.setItem(LS_CACHE, JSON.stringify({ username, data }));
+      await syncAuthToIDB();
       $("login-username").value = "";
       $("login-pin").value = "";
       updateShellForAuth();
@@ -343,7 +370,11 @@
     state.lastAddedRow = null;
     localStorage.removeItem(LS_AUTH);
     localStorage.removeItem(LS_CACHE);
-    localStorage.removeItem(LS_QUEUE);
+    localStorage.removeItem(LS_QUEUE_LEGACY);
+    if (DB) {
+      DB.clearMeta().catch(() => {});
+      DB.clearOutbox().catch(() => {});
+    }
     // Clear legacy keys too
     localStorage.removeItem("lunch_admin_pin");
     localStorage.removeItem("lunch_state_cache");
@@ -1094,6 +1125,22 @@
       remarks: payload.remarks || "",
     };
 
+    // 1) Write-ahead persist to non-volatile IndexedDB BEFORE network call
+    const queueRecord = {
+      clientId,
+      me: entryObj.me,
+      amounts: entryObj.amounts,
+      remarks: entryObj.remarks,
+      date: optimisticDate,
+      day: optimisticDay,
+      createdAt: Date.now(),
+    };
+    if (DB) {
+      try {
+        await DB.enqueue(queueRecord);
+      } catch (_) {}
+    }
+
     state.balances = state.balances.map((b) => {
       const delta = Number(payload.amounts && payload.amounts[b.key]) || 0;
       return delta !== 0 ? { ...b, balance: Math.round((Number(b.balance) + delta) * 100) / 100 } : b;
@@ -1107,26 +1154,17 @@
     clearForm();
     switchTab("balances");
 
-    const enqueueOffline = () => {
+    const keepQueuedOffline = async () => {
       entryObj.pending = true;
-      const q = loadQueue();
-      q.push({
-        clientId,
-        me: entryObj.me,
-        amounts: entryObj.amounts,
-        remarks: entryObj.remarks,
-        date: optimisticDate,
-        day: optimisticDay,
-      });
-      saveQueue(q);
       renderHistory();
       persistLocalCache();
-      updateOfflineStatus();
-      showToast("Saved offline · will auto-sync");
+      await registerBackgroundSync();
+      await updateOfflineStatus();
+      showToast("Saved offline · auto-syncs in background");
     };
 
     if (!navigator.onLine) {
-      enqueueOffline();
+      await keepQueuedOffline();
       state.submitting = false;
       return;
     }
@@ -1144,11 +1182,13 @@
         remarks: payload.remarks,
         limit: 50,
       });
+      if (DB) await DB.remove(clientId).catch(() => {});
       state.lastAddedRow = res.rowIndex;
       applyState(res);
       persistLocalCache();
     } catch (err) {
       if (String(err.message || "").toLowerCase().includes("invalid")) {
+        if (DB) await DB.remove(clientId).catch(() => {});
         state.balances = prevBalances;
         state.logs = prevLogs;
         renderBalances();
@@ -1156,8 +1196,8 @@
         updatePaymentHint();
         showToast(err.message, "err");
       } else {
-        // Network error — keep entry in offline queue instead of losing it!
-        enqueueOffline();
+        // Network error — already persisted in IndexedDB, register Background Sync!
+        await keepQueuedOffline();
       }
     } finally {
       state.submitting = false;
@@ -1171,10 +1211,9 @@
     const prevBalances = state.balances.map((b) => ({ ...b }));
     const prevLogs = state.logs.slice();
 
-    // If undoing a locally queued offline entry, just remove from queue
+    // If undoing a locally queued offline entry, remove from IndexedDB outbox
     if (String(targetRow).startsWith("offline_")) {
-      const q = loadQueue().filter((item) => item.clientId !== targetRow);
-      saveQueue(q);
+      if (DB) await DB.remove(targetRow).catch(() => {});
       const removed = state.logs.find((l) => l.rowIndex === targetRow);
       if (removed) {
         state.balances = state.balances.map((b) => {
@@ -1187,7 +1226,7 @@
       renderBalances();
       renderHistory();
       persistLocalCache();
-      if (!updateOfflineStatus()) setSyncUI("Synced", "ok");
+      if (!(await updateOfflineStatus())) setSyncUI("Synced", "ok");
       showToast("Offline entry removed");
       return;
     }
@@ -1384,13 +1423,63 @@
       const url = $("api-url-input").value.trim();
       state.apiUrl = url;
       localStorage.setItem(LS_API_URL, url);
+      syncAuthToIDB();
       closeSettings();
       showToast("URL saved");
       syncState();
     });
 
+    // Update App icon + Confirmation Modal (never touches IndexedDB or login)
+    const closeUpdate = () => $("update-modal").classList.add("hidden");
+    $("btn-update-app").addEventListener("click", () => {
+      haptic(8);
+      $("update-modal").classList.remove("hidden");
+    });
+    $("btn-close-update").addEventListener("click", closeUpdate);
+    $("btn-cancel-update").addEventListener("click", closeUpdate);
+    $("update-modal").querySelector(".modal-backdrop").addEventListener("click", closeUpdate);
+
+    $("btn-confirm-update").addEventListener("click", async () => {
+      haptic(12);
+      const btn = $("btn-confirm-update");
+      btn.disabled = true;
+      btn.textContent = "Updating...";
+      try {
+        // Safely flush any pending offline entries before reloading if online
+        if (navigator.onLine) {
+          await flushOfflineQueue();
+        }
+        // Clear ONLY static asset caches (IndexedDB outbox & localStorage login stay untouched!)
+        if ("caches" in window) {
+          const keys = await caches.keys();
+          await Promise.all(keys.map((k) => caches.delete(k)));
+        }
+        if ("serviceWorker" in navigator) {
+          const regs = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(regs.map((r) => r.update().catch(() => {})));
+        }
+        window.location.reload();
+      } catch (_) {
+        window.location.reload();
+      }
+    });
+
+    // Request persistent non-volatile storage from browser
+    if (navigator.storage && navigator.storage.persist) {
+      navigator.storage.persist().catch(() => {});
+    }
+
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("./sw.js").catch(() => {});
+      navigator.serviceWorker.addEventListener("message", (event) => {
+        if (event.data && event.data.type === "BG_SYNC_DONE") {
+          if (event.data.data) {
+            applyState(event.data.data);
+            persistLocalCache();
+          }
+          showToast(`Background synced ${event.data.syncedCount} ${event.data.syncedCount === 1 ? "entry" : "entries"} ✓`);
+        }
+      });
     }
 
     window.addEventListener("online", () => {
@@ -1409,8 +1498,10 @@
           applyState(cached.data);
         }
       } catch (_) {}
-      updateOfflineStatus();
-      syncState();
+      migrateLegacyQueue()
+        .then(() => syncAuthToIDB())
+        .then(() => updateOfflineStatus())
+        .then(() => syncState());
     }
   }
 
