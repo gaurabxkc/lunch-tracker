@@ -60,7 +60,7 @@
       document.documentElement.removeAttribute("data-theme");
     }
     const meta = $("meta-theme-color");
-    if (meta) meta.setAttribute("content", isDark ? "#000000" : "#F2F4F7");
+    if (meta) meta.setAttribute("content", isDark ? "#0E0F0C" : "#F2F5F7");
   }
 
   function toggleTheme() {
