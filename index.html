@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" href="icon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script>
     (function () {
       var saved = localStorage.getItem("lunch_theme");
@@ -23,12 +23,24 @@
         if (m) m.setAttribute("content", "#0E0F0C");
       }
       var savedFont = localStorage.getItem("lunch_font");
-      if (savedFont) {
+      if (savedFont && savedFont !== "inter") {
         document.documentElement.setAttribute("data-font", savedFont);
+        var map = {
+          jakarta: "Plus+Jakarta+Sans:wght@400;500;600;700",
+          dm: "DM+Sans:wght@400;500;600;700",
+          space: "Space+Grotesk:wght@400;500;600;700",
+          mono: "JetBrains+Mono:wght@400;500;600;700"
+        };
+        if (map[savedFont]) {
+          var l = document.createElement("link");
+          l.rel = "stylesheet";
+          l.href = "https://fonts.googleapis.com/css2?family=" + map[savedFont] + "&display=swap";
+          document.head.appendChild(l);
+        }
       }
     })();
   </script>
-  <link rel="stylesheet" href="style.css?v=11" />
+  <link rel="stylesheet" href="style.css?v=12" />
 </head>
 <body>
   <!-- ==================== LOGIN SCREEN ==================== -->
@@ -341,8 +353,8 @@
   <!-- Toast -->
   <div id="toast" class="toast hidden"></div>
 
-  <script src="config.js?v=11"></script>
-  <script src="calc.js?v=11"></script>
-  <script src="app.js?v=11"></script>
+  <script src="config.js?v=12"></script>
+  <script src="calc.js?v=12"></script>
+  <script src="app.js?v=12"></script>
 </body>
 </html>
