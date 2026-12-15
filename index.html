@@ -40,7 +40,7 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="style.css?v=16" />
+  <link rel="stylesheet" href="style.css?v=18" />
 </head>
 <body>
   <!-- ==================== LOGIN SCREEN ==================== -->
@@ -72,12 +72,15 @@
   <!-- ==================== APP SHELL ==================== -->
   <div id="app-shell" class="hidden">
     <header class="topbar">
-      <div class="brand">
-        <h1 id="topbar-title" class="app-title">Lunch Tracker</h1>
-        <p class="subtitle">
-          <span id="sync-dot" class="sync-dot"></span>
-          <span id="sync-status">Connecting...</span>
-        </p>
+      <div class="brand brand-row">
+        <div id="topbar-avatar" class="topbar-avatar hidden"></div>
+        <div>
+          <h1 id="topbar-title" class="app-title">Lunch Tracker</h1>
+          <p class="subtitle">
+            <span id="sync-dot" class="sync-dot"></span>
+            <span id="sync-status">Connecting...</span>
+          </p>
+        </div>
       </div>
 
       <div class="topbar-actions">
@@ -190,9 +193,12 @@
             <div id="custom-inputs"></div>
           </div>
           <div class="card compact-row">
-            <div>
-              <label for="custom-me" class="row-title">My share</label>
-              <span class="row-sub">Optional personal cost</span>
+            <div class="friend-label-col">
+              <span class="mini-av"><img src="avatars/me.jpg?v=18" alt="Me" class="avatar-img" /></span>
+              <div>
+                <label for="custom-me" class="row-title">My share</label>
+                <span class="row-sub">Optional personal cost</span>
+              </div>
             </div>
             <input id="custom-me" type="number" inputmode="decimal" step="any" placeholder="0" class="amt-input" />
           </div>
@@ -358,8 +364,8 @@
   <!-- Toast -->
   <div id="toast" class="toast hidden"></div>
 
-  <script src="config.js?v=17"></script>
-  <script src="calc.js?v=16"></script>
-  <script src="app.js?v=16"></script>
+  <script src="config.js?v=18"></script>
+  <script src="calc.js?v=18"></script>
+  <script src="app.js?v=18"></script>
 </body>
 </html>
