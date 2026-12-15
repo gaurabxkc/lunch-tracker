@@ -3,7 +3,15 @@ import test from "node:test";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
-const { calcEqualSplit, calcPayment, formatRs } = require("../calc.js");
+const { calcEqualSplit, calcPayment, parseQuickEntry, formatRs } = require("../calc.js");
+
+const FRIENDS = [
+  { key: "kau_shal", label: "Kaushal" },
+  { key: "himans", label: "Himans" },
+  { key: "b_raj", label: "Biraj" },
+  { key: "tirtha", label: "Tirtha" },
+  { key: "prince", label: "Prince" },
+];
 
 test("equal split paid by me (excluding me)", () => {
   const res = calcEqualSplit({
@@ -21,6 +29,19 @@ test("equal split paid by me (excluding me)", () => {
     b_raj: 140,
     tirtha: 140,
   });
+});
+
+test("whole-rupee split rounds cleanly", () => {
+  const res = calcEqualSplit({
+    total: 100,
+    inputMode: "total",
+    participants: ["kau_shal", "himans", "b_raj"],
+    includeMe: false,
+    paidBy: "me",
+    wholeRupees: true,
+  });
+  assert.equal(res.share, 33);
+  assert.deepEqual(res.amounts, { kau_shal: 33, himans: 33, b_raj: 33 });
 });
 
 test("per-person mode including Prince and Me", () => {
@@ -87,6 +108,35 @@ test("payment / settlement entry", () => {
   assert.equal(res.me, 0);
   assert.deepEqual(res.amounts, { tirtha: -2000 });
   assert.equal(res.remarks, "Tirtha payment");
+});
+
+test("parseQuickEntry parses custom multi-person entry", () => {
+  const res = parseQuickEntry("k 55 h 65 b 60 t 65 p 40 khaja", FRIENDS);
+  assert.equal(res.mode, "custom");
+  assert.deepEqual(res.amounts, {
+    kau_shal: 55,
+    himans: 65,
+    b_raj: 60,
+    tirtha: 65,
+    prince: 40,
+  });
+  assert.equal(res.remarks, "khaja");
+});
+
+test("parseQuickEntry parses split with payer and +me", () => {
+  const res = parseQuickEntry("taxi 350 all +me by himans", FRIENDS);
+  assert.equal(res.mode, "split");
+  assert.equal(res.amount, 350);
+  assert.equal(res.includeMe, true);
+  assert.equal(res.paidBy, "himans");
+  assert.equal(res.remarks, "taxi");
+});
+
+test("parseQuickEntry parses payment entry", () => {
+  const res = parseQuickEntry("tirtha paid 2000", FRIENDS);
+  assert.equal(res.mode, "payment");
+  assert.equal(res.friendKey, "tirtha");
+  assert.equal(res.amount, 2000);
 });
 
 test("formatRs formats positive, negative, and decimals", () => {
