@@ -1,19 +1,6 @@
-const CACHE_NAME = "lunch-tracker-v7";
-const ASSETS = [
-  "./",
-  "./index.html",
-  "./style.css",
-  "./config.js",
-  "./calc.js",
-  "./app.js",
-  "./manifest.json",
-  "./icon.svg",
-];
+const CACHE_NAME = "lunch-tracker-v8";
 
-self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS))
-  );
+self.addEventListener("install", () => {
   self.skipWaiting();
 });
 
@@ -30,14 +17,18 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
-  // Always bypass cache for Apps Script API calls
-  if (url.hostname.includes("script.google.com") || url.hostname.includes("googleusercontent.com")) {
+  if (
+    event.request.method !== "GET" ||
+    url.hostname.includes("script.google.com") ||
+    url.hostname.includes("googleusercontent.com")
+  ) {
     return;
   }
+  // Network-first (bypass HTTP cache) with offline fallback
   event.respondWith(
-    fetch(event.request)
+    fetch(event.request, { cache: "no-cache" })
       .then((res) => {
-        if (event.request.method === "GET" && res.ok) {
+        if (res.ok) {
           const clone = res.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
         }
