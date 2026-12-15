@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f1117" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Lunch Tracker</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-icon">🍱</span>
+      <div>
+        <h1>Lunch Tracker</h1>
+        <p id="sync-status" class="subtitle">Loading...</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <button id="btn-refresh" class="icon-btn" title="Refresh" aria-label="Refresh">↻</button>
+      <button id="btn-settings" class="icon-btn" title="Settings" aria-label="Settings">⚙</button>
+    </div>
+  </header>
+
+  <main id="main-content">
+    <!-- ==================== TAB 1: BALANCES ==================== -->
+    <section id="tab-balances" class="tab-panel active">
+      <div class="summary-card">
+        <span class="summary-label">Total Owed to You</span>
+        <div id="total-owed" class="summary-amount">रु 0</div>
+        <span class="summary-hint">Tap a friend to view their history</span>
+      </div>
+
+      <div id="balances-list" class="balances-list">
+        <!-- Populated by app.js -->
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: ADD ENTRY ==================== -->
+    <section id="tab-add" class="tab-panel">
+      <!-- Locked state (until PIN entered once on this device) -->
+      <div id="admin-lock" class="card lock-card hidden">
+        <div class="lock-icon">🔒</div>
+        <h2>Admin Access</h2>
+        <p class="muted">Enter your PIN once to unlock logging on this device. Friends can stay in read-only mode.</p>
+        <input id="pin-input" type="password" inputmode="numeric" placeholder="Enter PIN" autocomplete="off" />
+        <button id="btn-unlock" class="btn-primary">Unlock Logging</button>
+        <p id="pin-error" class="error-text hidden"></p>
+      </div>
+
+      <!-- Unlocked Admin Entry Form -->
+      <div id="admin-form" class="hidden">
+        <div class="segmented" role="tablist">
+          <button class="seg-btn active" data-mode="custom">Custom</button>
+          <button class="seg-btn" data-mode="split">Split</button>
+          <button class="seg-btn" data-mode="payment">Payment</button>
+        </div>
+
+        <!-- MODE A: Custom per-person amounts -->
+        <div id="mode-custom" class="mode-panel active">
+          <div id="custom-inputs" class="card friend-input-list">
+            <!-- Populated by app.js -->
+          </div>
+          <div class="card compact-row">
+            <label for="custom-me">Me (optional)</label>
+            <input id="custom-me" type="number" inputmode="decimal" step="any" placeholder="0" class="amt-input" />
+          </div>
+        </div>
+
+        <!-- MODE B: Equal Split -->
+        <div id="mode-split" class="mode-panel">
+          <div class="card">
+            <div class="split-input-header">
+              <div class="mini-toggle">
+                <button type="button" class="mini-btn active" data-split-type="total">Total Bill</button>
+                <button type="button" class="mini-btn" data-split-type="perPerson">Per Person</button>
+              </div>
+            </div>
+            <input id="split-amount" type="number" inputmode="decimal" step="any" placeholder="e.g. 560" class="big-input" />
+
+            <div class="section-label">Who's included?</div>
+            <div id="split-chips" class="chip-grid">
+              <!-- Populated by app.js -->
+            </div>
+
+            <div class="section-label">Who paid?</div>
+            <div id="payer-chips" class="chip-grid">
+              <!-- Populated by app.js -->
+            </div>
+          </div>
+        </div>
+
+        <!-- MODE C: Payment / Settlement -->
+        <div id="mode-payment" class="mode-panel">
+          <div class="card">
+            <div class="section-label">Who paid you?</div>
+            <div id="payment-chips" class="chip-grid">
+              <!-- Populated by app.js -->
+            </div>
+
+            <div class="payment-amt-row">
+              <input id="payment-amount" type="number" inputmode="decimal" step="any" placeholder="Amount paid" class="big-input" />
+              <button type="button" id="btn-full-balance" class="btn-secondary">Full</button>
+            </div>
+            <p id="payment-current-bal" class="muted small"></p>
+          </div>
+        </div>
+
+        <!-- Shared Remarks + Presets -->
+        <div class="card">
+          <input id="entry-remarks" type="text" placeholder="Remarks (e.g. khaja, momo, taxi)" />
+          <div id="remark-presets" class="preset-row">
+            <!-- Populated by app.js -->
+          </div>
+        </div>
+
+        <!-- Live Preview -->
+        <div id="entry-preview" class="preview-bar hidden"></div>
+
+        <!-- Submit Button -->
+        <button id="btn-submit" class="btn-primary btn-large">Save to Google Sheets</button>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: HISTORY ==================== -->
+    <section id="tab-history" class="tab-panel">
+      <div class="history-controls">
+        <input id="history-search" type="search" placeholder="Search remarks (e.g. momo, khaja)..." />
+        <div id="history-filter-chips" class="preset-row">
+          <!-- Populated by app.js -->
+        </div>
+      </div>
+
+      <div id="undo-banner" class="undo-banner hidden">
+        <span id="undo-text">Last entry saved</span>
+        <button id="btn-undo" class="btn-danger-sm">Undo</button>
+      </div>
+
+      <div id="history-list" class="history-list">
+        <!-- Populated by app.js -->
+      </div>
+    </section>
+  </main>
+
+  <!-- Bottom Navigation -->
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-tab="balances">
+      <span class="nav-icon">💰</span>
+      <span>Balances</span>
+    </button>
+    <button class="nav-btn" data-tab="add">
+      <span class="nav-icon">➕</span>
+      <span>Add</span>
+    </button>
+    <button class="nav-btn" data-tab="history">
+      <span class="nav-icon">📜</span>
+      <span>History</span>
+    </button>
+  </nav>
+
+  <!-- Settings Modal -->
+  <div id="settings-modal" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3>Settings</h3>
+        <button id="btn-close-settings" class="icon-btn">✕</button>
+      </div>
+      <div class="modal-body">
+        <label class="field-label" for="api-url-input">Apps Script Web App URL</label>
+        <input id="api-url-input" type="url" placeholder="https://script.google.com/macros/s/.../exec" />
+        <button id="btn-save-url" class="btn-primary">Save URL</button>
+
+        <div class="divider"></div>
+        <div id="admin-status-row" class="status-row">
+          <span id="admin-status-text">Read-only mode</span>
+          <button id="btn-lock-admin" class="btn-danger-sm hidden">Lock Admin</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="config.js"></script>
+  <script src="calc.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

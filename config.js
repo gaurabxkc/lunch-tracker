@@ -1,0 +1,22 @@
+// Configure your deployed Google Apps Script Web App URL here.
+// You can also override it on any device via Settings -> API URL.
+window.LUNCH_CONFIG = {
+  API_URL: "",
+  FRIENDS: [
+    { key: "kau_shal", label: "Kaushal" },
+    { key: "himans",   label: "Himans" },
+    { key: "b_raj",    label: "Biraj" },
+    { key: "tirtha",   label: "Tirtha" },
+    { key: "prince",   label: "Prince" },
+  ],
+  REMARK_PRESETS: [
+    "khaja",
+    "chiya",
+    "momo",
+    "canteen",
+    "bbsm",
+    "taxi",
+    "snacks",
+    "samosa",
+  ],
+};
