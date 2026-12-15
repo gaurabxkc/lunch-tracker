@@ -1,30 +1,32 @@
 /* ==========================================================================
-   Lunch Tracker — Clean Native Fintech (Apple Wallet / Revolut / Wise)
+   Lunch Tracker — Wise Color Palette (#9FE870 Bright Green + #163300 Forest)
    ========================================================================== */
 
 :root {
-  --bg: #F2F4F7;
+  --bg: #F2F5F7;
   --surface: #FFFFFF;
-  --surface-2: #F3F5F9;
-  --border: #E5E8EE;
-  --ink: #0F172A;
-  --muted: #64748B;
-  --accent: #2563EB;
-  --accent-soft: #EFF6FF;
-  --pos: #059669;
-  --pos-soft: #ECFDF5;
-  --neg: #E11D48;
-  --neg-soft: #FFF1F2;
+  --surface-2: #ECEFF2;
+  --border: #E2E6EA;
+  --ink: #0E0F0C;
+  --muted: #646764;
+  --accent: #9FE870;
+  --accent-ink: #163300;
+  --accent-strong: #163300;
+  --accent-soft: #E9F9DF;
+  --pos: #163300;
+  --pos-soft: #E9F9DF;
+  --neg: #A8200D;
+  --neg-soft: #FDECE9;
 
-  --av0-bg: #DBEAFE; --av0: #1D4ED8;
-  --av1-bg: #D1FAE5; --av1: #047857;
-  --av2-bg: #EDE9FE; --av2: #6D28D9;
-  --av3-bg: #FEF3C7; --av3: #B45309;
-  --av4-bg: #FCE7F3; --av4: #BE185D;
+  --av0-bg: #E9F9DF; --av0: #163300;
+  --av1-bg: #E2F1E8; --av1: #1B4D3E;
+  --av2-bg: #ECEFF2; --av2: #2E3430;
+  --av3-bg: #F7F1D5; --av3: #5C4B08;
+  --av4-bg: #F3E8E2; --av4: #6B341E;
 
-  --shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 16px rgba(15, 23, 42, 0.04);
-  --topbar-bg: rgba(242, 244, 247, 0.86);
-  --tabbar-bg: rgba(255, 255, 255, 0.9);
+  --shadow: 0 1px 2px rgba(14, 15, 12, 0.04), 0 4px 16px rgba(14, 15, 12, 0.04);
+  --topbar-bg: rgba(242, 245, 247, 0.88);
+  --tabbar-bg: rgba(255, 255, 255, 0.92);
 
   --font: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --radius: 18px;
@@ -32,28 +34,30 @@
 }
 
 [data-theme="dark"] {
-  --bg: #000000;
-  --surface: #141518;
-  --surface-2: #1E2026;
-  --border: #262932;
-  --ink: #F8FAFC;
-  --muted: #94A3B8;
-  --accent: #3B82F6;
-  --accent-soft: rgba(59, 130, 246, 0.16);
-  --pos: #34D399;
-  --pos-soft: rgba(52, 211, 153, 0.14);
-  --neg: #FB7185;
-  --neg-soft: rgba(251, 113, 133, 0.14);
+  --bg: #0E0F0C;
+  --surface: #171915;
+  --surface-2: #222520;
+  --border: #2D312A;
+  --ink: #F5F7F4;
+  --muted: #9BA198;
+  --accent: #9FE870;
+  --accent-ink: #163300;
+  --accent-strong: #9FE870;
+  --accent-soft: rgba(159, 232, 112, 0.14);
+  --pos: #9FE870;
+  --pos-soft: rgba(159, 232, 112, 0.14);
+  --neg: #FF7A6B;
+  --neg-soft: rgba(255, 122, 107, 0.14);
 
-  --av0-bg: rgba(59, 130, 246, 0.2);  --av0: #60A5FA;
-  --av1-bg: rgba(52, 211, 153, 0.2);  --av1: #34D399;
-  --av2-bg: rgba(167, 139, 250, 0.2); --av2: #A78BFA;
-  --av3-bg: rgba(251, 191, 36, 0.2);  --av3: #FBBF24;
-  --av4-bg: rgba(244, 114, 182, 0.2); --av4: #F472B6;
+  --av0-bg: rgba(159, 232, 112, 0.16); --av0: #9FE870;
+  --av1-bg: rgba(110, 212, 165, 0.16); --av1: #6ED4A5;
+  --av2-bg: rgba(190, 200, 188, 0.16); --av2: #D4DCD2;
+  --av3-bg: rgba(235, 210, 120, 0.16); --av3: #EBD278;
+  --av4-bg: rgba(235, 165, 135, 0.16); --av4: #EBA587;
 
   --shadow: none;
-  --topbar-bg: rgba(0, 0, 0, 0.84);
-  --tabbar-bg: rgba(20, 21, 24, 0.92);
+  --topbar-bg: rgba(14, 15, 12, 0.88);
+  --tabbar-bg: rgba(23, 25, 21, 0.94);
 }
 
 * {
@@ -201,21 +205,22 @@ main { padding: 8px 18px 20px; }
   justify-content: center;
   gap: 6px;
   background: var(--accent);
-  color: #FFFFFF;
+  color: var(--accent-ink);
   border: none;
-  border-radius: 12px;
-  padding: 11px 12px;
+  border-radius: 999px;
+  padding: 11px 14px;
   font-family: var(--font);
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
-  transition: transform 0.12s ease;
+  transition: transform 0.12s ease, filter 0.12s ease;
 }
 .hero-cta svg { width: 16px; height: 16px; }
-.hero-cta:active { transform: scale(0.97); }
+.hero-cta:active { transform: scale(0.97); filter: brightness(0.95); }
 .hero-cta.secondary {
   background: var(--surface-2);
   color: var(--ink);
+  font-weight: 600;
 }
 
 /* ==================== SECTION & LIST CARD ==================== */
@@ -364,7 +369,7 @@ input[type="url"] {
   transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 input:focus {
-  border-color: var(--accent);
+  border-color: var(--accent-strong);
   background: var(--surface);
 }
 input::placeholder { color: var(--muted); opacity: 0.7; }
@@ -429,7 +434,7 @@ input::placeholder { color: var(--muted); opacity: 0.7; }
 }
 .quick-add:active {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-strong);
 }
 
 .compact-row {
@@ -477,7 +482,7 @@ input::placeholder { color: var(--muted); opacity: 0.7; }
   transition: border-color 0.15s ease;
 }
 .amount-box:focus-within {
-  border-color: var(--accent);
+  border-color: var(--accent-strong);
   background: var(--surface);
 }
 .amount-box.compact { flex: 1; }
@@ -527,8 +532,8 @@ input::placeholder { color: var(--muted); opacity: 0.7; }
 }
 .chip.active {
   background: var(--accent-soft);
-  color: var(--accent);
-  border-color: var(--accent);
+  color: var(--accent-strong);
+  border-color: var(--accent-strong);
 }
 
 .preset-row {
@@ -554,8 +559,8 @@ input::placeholder { color: var(--muted); opacity: 0.7; }
 }
 .preset-pill.active {
   background: var(--accent);
-  color: #FFFFFF;
-  font-weight: 600;
+  color: var(--accent-ink);
+  font-weight: 700;
 }
 
 .payment-row {
@@ -566,12 +571,12 @@ input::placeholder { color: var(--muted); opacity: 0.7; }
 
 .btn-soft {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-strong);
   border: none;
   border-radius: 14px;
   padding: 0 18px;
   font-family: var(--font);
-  font-weight: 600;
+  font-weight: 700;
   font-size: 14px;
   cursor: pointer;
 }
@@ -586,7 +591,7 @@ input::placeholder { color: var(--muted); opacity: 0.7; }
 
 .preview-card {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-strong);
   border-radius: 14px;
   padding: 11px 14px;
   font-size: 13px;
@@ -599,13 +604,13 @@ input::placeholder { color: var(--muted); opacity: 0.7; }
 .btn-primary {
   width: 100%;
   background: var(--accent);
-  color: #FFFFFF;
+  color: var(--accent-ink);
   border: none;
-  border-radius: 14px;
+  border-radius: 999px;
   padding: 13px 16px;
   font-family: var(--font);
   font-size: 15px;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
   transition: transform 0.12s ease, opacity 0.15s ease;
 }
@@ -636,7 +641,7 @@ input::placeholder { color: var(--muted); opacity: 0.7; }
   margin: 0 auto 14px;
   border-radius: 50%;
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-strong);
   display: grid;
   place-items: center;
 }
@@ -756,14 +761,14 @@ input::placeholder { color: var(--muted); opacity: 0.7; }
   padding: 2px 0;
 }
 .nav-btn svg { width: 22px; height: 22px; }
-.nav-btn.active { color: var(--accent); }
+.nav-btn.active { color: var(--accent-strong); }
 
 .add-pill {
-  width: 42px;
+  width: 44px;
   height: 30px;
   border-radius: 999px;
   background: var(--accent);
-  color: #FFFFFF;
+  color: var(--accent-ink);
   display: grid;
   place-items: center;
   margin-bottom: 1px;
@@ -827,5 +832,5 @@ input::placeholder { color: var(--muted); opacity: 0.7; }
   box-shadow: 0 8px 24px rgba(15, 23, 42, 0.25);
   white-space: nowrap;
 }
-.toast.ok { background: var(--pos); color: #FFFFFF; }
+.toast.ok { background: var(--accent); color: var(--accent-ink); }
 .toast.err { background: var(--neg); color: #FFFFFF; }
