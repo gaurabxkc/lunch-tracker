@@ -1,6 +1,19 @@
-const CACHE_NAME = "lunch-tracker-v12";
+const CACHE_NAME = "lunch-tracker-v13";
+const SHELL_ASSETS = [
+  "./",
+  "./index.html",
+  "./style.css?v=13",
+  "./config.js?v=13",
+  "./calc.js?v=13",
+  "./app.js?v=13",
+  "./manifest.json",
+  "./icon.svg",
+];
 
-self.addEventListener("install", () => {
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL_ASSETS))
+  );
   self.skipWaiting();
 });
 
@@ -25,23 +38,24 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // HTML navigation: network-first with fast cache fallback (ensures fresh versioned asset tags)
+  // HTML navigation: network with 2.5s timeout, instant fallback to cached index.html offline
   if (event.request.mode === "navigate" || url.pathname.endsWith("/") || url.pathname.endsWith(".html")) {
     event.respondWith(
-      fetch(event.request)
-        .then((res) => {
+      Promise.race([
+        fetch(event.request).then((res) => {
           if (res.ok) {
             const clone = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+            caches.open(CACHE_NAME).then((cache) => cache.put("./index.html", clone));
           }
           return res;
-        })
-        .catch(() => caches.match(event.request))
+        }),
+        new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), 2500)),
+      ]).catch(() => caches.match("./index.html").then((r) => r || caches.match("./")))
     );
     return;
   }
 
-  // Versioned static assets (CSS/JS/SVG/Fonts): instant cache-first + background revalidate
+  // Static assets (CSS/JS/SVG/Fonts): instant cache-first + background revalidate
   event.respondWith(
     caches.match(event.request).then((cached) => {
       const networkFetch = fetch(event.request)
