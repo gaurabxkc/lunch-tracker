@@ -1,11 +1,11 @@
 {
-  "name": "KHATA // 01",
-  "short_name": "KHATA",
-  "description": "Swiss monochrome lunch & group ledger synced with Google Sheets",
+  "name": "Lunch Tracker",
+  "short_name": "Lunch",
+  "description": "Clean daily lunch & group expense tracker synced with Google Sheets",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#000000",
-  "theme_color": "#000000",
+  "background_color": "#F2F4F7",
+  "theme_color": "#F2F4F7",
   "orientation": "portrait",
   "icons": [
     {
