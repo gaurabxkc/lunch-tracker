@@ -1,11 +1,11 @@
 {
-  "name": "Lunch Tracker",
-  "short_name": "Lunch",
-  "description": "Fast daily lunch & group expense tracker synced with Google Sheets",
+  "name": "Khata — Lunch Ledger",
+  "short_name": "Khata",
+  "description": "Warm paper lunch & group expense ledger synced with Google Sheets",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#0f1117",
-  "theme_color": "#0f1117",
+  "background_color": "#F5F1E8",
+  "theme_color": "#F5F1E8",
   "orientation": "portrait",
   "icons": [
     {
