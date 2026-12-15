@@ -2,7 +2,7 @@
 // You can also override it on any device via Settings -> API URL.
 window.LUNCH_CONFIG = {
   API_URL: "https://script.google.com/macros/s/AKfycbzE4TM_TpABdpCycXxfQnSqNvVzS7whvyEyhOowbb24186pdSb6g9QOt7R8MOjUJbMW/exec",
-  ME_AVATAR: "avatars/me.jpg?v=18",
+  ME_AVATAR: "avatars/me.jpg?v=25",
   FRIENDS: [
     { key: "kau_shal", label: "Kaushal", avatar: "avatars/kaushal.jpg" },
     { key: "himans",   label: "Himans", avatar: "avatars/himans.jpg?v=17" },
