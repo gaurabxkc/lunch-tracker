@@ -5,8 +5,22 @@
   const LS_API_URL = "lunch_api_url";
   const LS_AUTH = "lunch_auth_v2";
   const LS_CACHE = "lunch_state_cache_v2";
+  const LS_QUEUE = "lunch_offline_queue_v1";
   const LS_THEME = "lunch_theme";
   const LS_FONT = "lunch_font";
+
+  function loadQueue() {
+    try {
+      const q = JSON.parse(localStorage.getItem(LS_QUEUE) || "[]");
+      return Array.isArray(q) ? q : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function saveQueue(q) {
+    localStorage.setItem(LS_QUEUE, JSON.stringify(q));
+  }
 
   function loadAuth() {
     try {
@@ -67,7 +81,94 @@
 
   function setSyncUI(statusText, mode = "ok") {
     $("sync-status").textContent = statusText;
-    $("sync-dot").className = "sync-dot" + (mode === "syncing" ? " syncing" : mode === "error" ? " error" : "");
+    const cls =
+      mode === "syncing"
+        ? " syncing"
+        : mode === "error"
+          ? " error"
+          : mode === "pending"
+            ? " pending"
+            : "";
+    $("sync-dot").className = "sync-dot" + cls;
+  }
+
+  function persistLocalCache() {
+    if (!state.auth) return;
+    localStorage.setItem(
+      LS_CACHE,
+      JSON.stringify({
+        username: state.auth.username,
+        data: {
+          ok: true,
+          role: state.auth.role,
+          user: state.user,
+          balances: state.balances,
+          logs: state.logs,
+          updatedAt: state.updatedAt || new Date().toISOString(),
+        },
+      })
+    );
+  }
+
+  function updateOfflineStatus() {
+    const q = loadQueue();
+    if (q.length > 0) {
+      setSyncUI(
+        navigator.onLine ? `${q.length} pending sync` : `Offline · ${q.length} pending`,
+        "pending"
+      );
+      return true;
+    }
+    if (!navigator.onLine) {
+      setSyncUI("Offline · viewing cached", "pending");
+      return true;
+    }
+    return false;
+  }
+
+  async function flushOfflineQueue() {
+    if (!state.auth || state.auth.role !== "admin" || !navigator.onLine) return false;
+    let queue = loadQueue();
+    if (!queue.length) return false;
+    if (flushOfflineQueue._busy) return false;
+
+    flushOfflineQueue._busy = true;
+    setSyncUI(`Syncing ${queue.length} offline...`, "syncing");
+    let syncedCount = 0;
+    let lastServerRes = null;
+
+    try {
+      while (queue.length > 0) {
+        const item = queue[0];
+        const res = await apiPost({
+          action: "add_entry",
+          username: state.auth.username,
+          pin: state.auth.pin,
+          me: item.me,
+          amounts: item.amounts,
+          remarks: item.remarks,
+          limit: 50,
+        });
+        queue.shift();
+        saveQueue(queue);
+        syncedCount++;
+        lastServerRes = res;
+      }
+      if (lastServerRes) {
+        state.lastAddedRow = lastServerRes.rowIndex;
+        applyState(lastServerRes);
+        persistLocalCache();
+      }
+      if (syncedCount > 0) {
+        showToast(`Synced ${syncedCount} offline ${syncedCount === 1 ? "entry" : "entries"} ✓`);
+      }
+      return true;
+    } catch (err) {
+      updateOfflineStatus();
+      return false;
+    } finally {
+      flushOfflineQueue._busy = false;
+    }
   }
 
   // ==================== THEME ====================
@@ -105,6 +206,14 @@
 
   async function syncState() {
     if (!state.auth) return;
+    if (!navigator.onLine) {
+      updateOfflineStatus();
+      return;
+    }
+    if (loadQueue().length > 0) {
+      const flushed = await flushOfflineQueue();
+      if (flushed) return;
+    }
     setSyncUI("Syncing...", "syncing");
     if (!state.hasLoaded) renderSkeletons();
     try {
@@ -122,8 +231,9 @@
         showToast("Session expired — please sign in", "err");
         return;
       }
-      setSyncUI("Offline", "error");
-      showToast(err.message || "Sync failed", "err");
+      if (!updateOfflineStatus()) {
+        setSyncUI("Offline · cached", "pending");
+      }
     }
   }
 
@@ -217,6 +327,7 @@
     state.lastAddedRow = null;
     localStorage.removeItem(LS_AUTH);
     localStorage.removeItem(LS_CACHE);
+    localStorage.removeItem(LS_QUEUE);
     // Clear legacy keys too
     localStorage.removeItem("lunch_admin_pin");
     localStorage.removeItem("lunch_state_cache");
@@ -549,9 +660,10 @@
         const dateLabel = log.date
           ? `${log.date}${log.day ? ` · ${log.day.slice(0, 3)}` : ""}`
           : "";
+        const pendingHtml = log.pending ? `<span class="pending-badge">Pending</span>` : "";
         card.innerHTML = `
           <div class="log-head">
-            <span class="log-remark">${escapeHtml(log.remarks || "Expense")}</span>
+            <span class="log-remark">${escapeHtml(log.remarks || "Expense")}${pendingHtml}</span>
             ${dateLabel ? `<span class="log-date">${escapeHtml(dateLabel)}</span>` : ""}
           </div>
           <div class="log-tags">${tags.join("")}</div>
@@ -938,32 +1050,61 @@
 
     // Optimistic UI update (0ms perceived latency)
     const now = new Date();
+    const clientId = "offline_" + Date.now();
     const optimisticDate = now.toLocaleDateString("en-GB", {
       day: "2-digit",
       month: "short",
       year: "numeric",
     });
     const optimisticDay = now.toLocaleDateString("en-US", { weekday: "long" });
+    const entryObj = {
+      rowIndex: clientId,
+      clientId,
+      pending: !navigator.onLine,
+      date: optimisticDate,
+      day: optimisticDay,
+      me: payload.me || 0,
+      amounts: payload.amounts || {},
+      remarks: payload.remarks || "",
+    };
+
     state.balances = state.balances.map((b) => {
       const delta = Number(payload.amounts && payload.amounts[b.key]) || 0;
       return delta !== 0 ? { ...b, balance: Math.round((Number(b.balance) + delta) * 100) / 100 } : b;
     });
-    state.logs = [
-      {
-        rowIndex: -1,
-        date: optimisticDate,
-        day: optimisticDay,
-        me: payload.me || 0,
-        amounts: payload.amounts || {},
-        remarks: payload.remarks || "",
-      },
-      ...state.logs,
-    ];
+    state.logs = [entryObj, ...state.logs];
+    state.lastAddedRow = clientId;
     renderBalances();
     renderHistory();
     updatePaymentHint();
+    persistLocalCache();
     clearForm();
     switchTab("balances");
+
+    const enqueueOffline = () => {
+      entryObj.pending = true;
+      const q = loadQueue();
+      q.push({
+        clientId,
+        me: entryObj.me,
+        amounts: entryObj.amounts,
+        remarks: entryObj.remarks,
+        date: optimisticDate,
+        day: optimisticDay,
+      });
+      saveQueue(q);
+      renderHistory();
+      persistLocalCache();
+      updateOfflineStatus();
+      showToast("Saved offline · will auto-sync");
+    };
+
+    if (!navigator.onLine) {
+      enqueueOffline();
+      state.submitting = false;
+      return;
+    }
+
     setSyncUI("Saving...", "syncing");
     showToast("Saved ✓");
 
@@ -979,16 +1120,19 @@
       });
       state.lastAddedRow = res.rowIndex;
       applyState(res);
-      localStorage.setItem(LS_CACHE, JSON.stringify({ username: state.auth.username, data: res }));
+      persistLocalCache();
     } catch (err) {
-      // Roll back optimistic state on error
-      state.balances = prevBalances;
-      state.logs = prevLogs;
-      renderBalances();
-      renderHistory();
-      updatePaymentHint();
-      setSyncUI("Save failed", "error");
-      showToast(err.message || "Failed to save — rolled back", "err");
+      if (String(err.message || "").toLowerCase().includes("invalid")) {
+        state.balances = prevBalances;
+        state.logs = prevLogs;
+        renderBalances();
+        renderHistory();
+        updatePaymentHint();
+        showToast(err.message, "err");
+      } else {
+        // Network error — keep entry in offline queue instead of losing it!
+        enqueueOffline();
+      }
     } finally {
       state.submitting = false;
     }
@@ -1001,7 +1145,28 @@
     const prevBalances = state.balances.map((b) => ({ ...b }));
     const prevLogs = state.logs.slice();
 
-    // Optimistic undo
+    // If undoing a locally queued offline entry, just remove from queue
+    if (String(targetRow).startsWith("offline_")) {
+      const q = loadQueue().filter((item) => item.clientId !== targetRow);
+      saveQueue(q);
+      const removed = state.logs.find((l) => l.rowIndex === targetRow);
+      if (removed) {
+        state.balances = state.balances.map((b) => {
+          const delta = Number(removed.amounts && removed.amounts[b.key]) || 0;
+          return delta !== 0 ? { ...b, balance: Math.round((Number(b.balance) - delta) * 100) / 100 } : b;
+        });
+        state.logs = state.logs.filter((l) => l.rowIndex !== targetRow);
+      }
+      state.lastAddedRow = null;
+      renderBalances();
+      renderHistory();
+      persistLocalCache();
+      if (!updateOfflineStatus()) setSyncUI("Synced", "ok");
+      showToast("Offline entry removed");
+      return;
+    }
+
+    // Optimistic undo for synced server row
     const removed = state.logs[0];
     if (removed && removed.rowIndex === targetRow) {
       state.balances = state.balances.map((b) => {
@@ -1025,7 +1190,7 @@
         limit: 50,
       });
       applyState(res);
-      localStorage.setItem(LS_CACHE, JSON.stringify({ username: state.auth.username, data: res }));
+      persistLocalCache();
     } catch (err) {
       state.balances = prevBalances;
       state.logs = prevLogs;
@@ -1181,6 +1346,15 @@
       navigator.serviceWorker.register("./sw.js").catch(() => {});
     }
 
+    window.addEventListener("online", () => {
+      flushOfflineQueue().then((flushed) => {
+        if (!flushed) syncState();
+      });
+    });
+    window.addEventListener("offline", () => {
+      updateOfflineStatus();
+    });
+
     if (state.auth) {
       try {
         const cached = JSON.parse(localStorage.getItem(LS_CACHE) || "null");
@@ -1188,6 +1362,7 @@
           applyState(cached.data);
         }
       } catch (_) {}
+      updateOfflineStatus();
       syncState();
     }
   }
