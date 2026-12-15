@@ -1,4 +1,4 @@
-const CACHE_NAME = "lunch-tracker-v11";
+const CACHE_NAME = "lunch-tracker-v12";
 
 self.addEventListener("install", () => {
   self.skipWaiting();
@@ -24,16 +24,36 @@ self.addEventListener("fetch", (event) => {
   ) {
     return;
   }
-  // Network-first (bypass HTTP cache) with offline fallback
+
+  // HTML navigation: network-first with fast cache fallback (ensures fresh versioned asset tags)
+  if (event.request.mode === "navigate" || url.pathname.endsWith("/") || url.pathname.endsWith(".html")) {
+    event.respondWith(
+      fetch(event.request)
+        .then((res) => {
+          if (res.ok) {
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+          }
+          return res;
+        })
+        .catch(() => caches.match(event.request))
+    );
+    return;
+  }
+
+  // Versioned static assets (CSS/JS/SVG/Fonts): instant cache-first + background revalidate
   event.respondWith(
-    fetch(event.request, { cache: "no-cache" })
-      .then((res) => {
-        if (res.ok) {
-          const clone = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-        }
-        return res;
-      })
-      .catch(() => caches.match(event.request))
+    caches.match(event.request).then((cached) => {
+      const networkFetch = fetch(event.request)
+        .then((res) => {
+          if (res.ok) {
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+          }
+          return res;
+        })
+        .catch(() => cached);
+      return cached || networkFetch;
+    })
   );
 });

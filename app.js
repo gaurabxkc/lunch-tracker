@@ -112,7 +112,7 @@
         action: "state",
         username: state.auth.username,
         pin: state.auth.pin,
-        limit: 80,
+        limit: 50,
       });
       applyState(data);
       localStorage.setItem(LS_CACHE, JSON.stringify({ username: state.auth.username, data }));
@@ -931,9 +931,41 @@
 
     haptic(14);
     state.submitting = true;
-    const btn = $("btn-submit");
-    btn.disabled = true;
-    btn.textContent = "Saving...";
+
+    // Snapshot for rollback if background save fails
+    const prevBalances = state.balances.map((b) => ({ ...b }));
+    const prevLogs = state.logs.slice();
+
+    // Optimistic UI update (0ms perceived latency)
+    const now = new Date();
+    const optimisticDate = now.toLocaleDateString("en-GB", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    });
+    const optimisticDay = now.toLocaleDateString("en-US", { weekday: "long" });
+    state.balances = state.balances.map((b) => {
+      const delta = Number(payload.amounts && payload.amounts[b.key]) || 0;
+      return delta !== 0 ? { ...b, balance: Math.round((Number(b.balance) + delta) * 100) / 100 } : b;
+    });
+    state.logs = [
+      {
+        rowIndex: -1,
+        date: optimisticDate,
+        day: optimisticDay,
+        me: payload.me || 0,
+        amounts: payload.amounts || {},
+        remarks: payload.remarks || "",
+      },
+      ...state.logs,
+    ];
+    renderBalances();
+    renderHistory();
+    updatePaymentHint();
+    clearForm();
+    switchTab("balances");
+    setSyncUI("Saving...", "syncing");
+    showToast("Saved ✓");
 
     try {
       const res = await apiPost({
@@ -943,42 +975,65 @@
         me: payload.me,
         amounts: payload.amounts,
         remarks: payload.remarks,
+        limit: 50,
       });
       state.lastAddedRow = res.rowIndex;
       applyState(res);
       localStorage.setItem(LS_CACHE, JSON.stringify({ username: state.auth.username, data: res }));
-      clearForm();
-      haptic([12, 30, 12]);
-      showToast("Saved to Google Sheets");
-      switchTab("balances");
     } catch (err) {
-      showToast(err.message || "Failed to save", "err");
+      // Roll back optimistic state on error
+      state.balances = prevBalances;
+      state.logs = prevLogs;
+      renderBalances();
+      renderHistory();
+      updatePaymentHint();
+      setSyncUI("Save failed", "error");
+      showToast(err.message || "Failed to save — rolled back", "err");
     } finally {
       state.submitting = false;
-      btn.disabled = false;
-      btn.textContent = state.addMode === "payment" ? "Record Payment" : "Save Expense";
     }
   }
 
   async function handleUndo() {
     if (!state.lastAddedRow || !state.auth) return;
     haptic(12);
-    $("btn-undo").disabled = true;
+    const targetRow = state.lastAddedRow;
+    const prevBalances = state.balances.map((b) => ({ ...b }));
+    const prevLogs = state.logs.slice();
+
+    // Optimistic undo
+    const removed = state.logs[0];
+    if (removed && removed.rowIndex === targetRow) {
+      state.balances = state.balances.map((b) => {
+        const delta = Number(removed.amounts && removed.amounts[b.key]) || 0;
+        return delta !== 0 ? { ...b, balance: Math.round((Number(b.balance) - delta) * 100) / 100 } : b;
+      });
+      state.logs = state.logs.slice(1);
+    }
+    state.lastAddedRow = null;
+    renderBalances();
+    renderHistory();
+    setSyncUI("Undoing...", "syncing");
+    showToast("Entry undone");
+
     try {
       const res = await apiPost({
         action: "undo_entry",
         username: state.auth.username,
         pin: state.auth.pin,
-        rowIndex: state.lastAddedRow,
+        rowIndex: targetRow,
+        limit: 50,
       });
-      state.lastAddedRow = null;
       applyState(res);
       localStorage.setItem(LS_CACHE, JSON.stringify({ username: state.auth.username, data: res }));
-      showToast("Entry undone");
     } catch (err) {
+      state.balances = prevBalances;
+      state.logs = prevLogs;
+      state.lastAddedRow = targetRow;
+      renderBalances();
+      renderHistory();
+      setSyncUI("Undo failed", "error");
       showToast(err.message || "Could not undo", "err");
-    } finally {
-      $("btn-undo").disabled = false;
     }
   }
 
@@ -1074,7 +1129,19 @@
       renderHistory();
     });
 
+    let extraFontsLoaded = false;
+    const loadExtraFonts = () => {
+      if (extraFontsLoaded) return;
+      extraFontsLoaded = true;
+      const link = document.createElement("link");
+      link.rel = "stylesheet";
+      link.href =
+        "https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap";
+      document.head.appendChild(link);
+    };
+
     const applyFont = (font) => {
+      if (font !== "inter") loadExtraFonts();
       document.documentElement.setAttribute("data-font", font);
       localStorage.setItem(LS_FONT, font);
       document.querySelectorAll(".font-opt").forEach((b) => {
@@ -1093,6 +1160,7 @@
 
     $("btn-settings").addEventListener("click", () => {
       haptic(8);
+      loadExtraFonts();
       $("api-url-input").value = state.apiUrl;
       $("settings-modal").classList.remove("hidden");
     });
