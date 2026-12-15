@@ -28,90 +28,124 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="style.css?v=9" />
+  <link rel="stylesheet" href="style.css?v=10" />
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand">
-      <h1 class="app-title">Lunch Tracker</h1>
-      <p class="subtitle">
-        <span id="sync-dot" class="sync-dot"></span>
-        <span id="sync-status">Connecting...</span>
-      </p>
-    </div>
+  <!-- ==================== LOGIN SCREEN ==================== -->
+  <section id="auth-screen" class="auth-screen hidden">
+    <div class="auth-card card padded">
+      <div class="auth-badge" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="4" y="5" width="16" height="14" rx="3"/>
+          <line x1="8" y1="10" x2="16" y2="10"/>
+          <line x1="8" y1="14" x2="12" y2="14"/>
+        </svg>
+      </div>
+      <h1 class="auth-title">Lunch Tracker</h1>
+      <p class="auth-sub">Sign in once with your username &amp; 4-digit PIN.</p>
 
-    <div class="topbar-actions">
-      <button id="btn-theme" class="icon-btn" title="Toggle theme" aria-label="Toggle theme">
-        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="12" cy="12" r="4"/>
-          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
-        </svg>
-        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
-        </svg>
-      </button>
-      <button id="btn-refresh" class="icon-btn" title="Refresh" aria-label="Refresh">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
-          <polyline points="21 3 21 9 15 9"/>
-        </svg>
-      </button>
-      <button id="btn-settings" class="icon-btn" title="Settings" aria-label="Settings">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="12" cy="12" r="3"/>
-          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
-        </svg>
-      </button>
-    </div>
-  </header>
+      <form id="login-form" autocomplete="on">
+        <label class="field-label" for="login-username" style="margin-top:16px;">Username</label>
+        <input id="login-username" type="text" placeholder="e.g. kaushal, himans, biraj..." autocomplete="username" autocapitalize="none" spellcheck="false" />
 
-  <main id="main-content">
-    <!-- ==================== TAB 1: HOME / BALANCES ==================== -->
-    <section id="tab-balances" class="tab-panel active">
+        <label class="field-label" for="login-pin">4-digit PIN</label>
+        <input id="login-pin" type="password" inputmode="numeric" maxlength="6" placeholder="••••" autocomplete="current-password" />
+
+        <p id="login-error" class="error-text hidden"></p>
+        <button type="submit" id="btn-login" class="btn-primary btn-large" style="margin-top:16px;">Sign in</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- ==================== APP SHELL ==================== -->
+  <div id="app-shell" class="hidden">
+    <header class="topbar">
+      <div class="brand">
+        <h1 id="topbar-title" class="app-title">Lunch Tracker</h1>
+        <p class="subtitle">
+          <span id="sync-dot" class="sync-dot"></span>
+          <span id="sync-status">Connecting...</span>
+        </p>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="btn-theme" class="icon-btn" title="Toggle theme" aria-label="Toggle theme">
+          <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+          </svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+        </button>
+        <button id="btn-refresh" class="icon-btn" title="Refresh" aria-label="Refresh">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+            <polyline points="21 3 21 9 15 9"/>
+          </svg>
+        </button>
+        <button id="btn-settings" class="icon-btn" title="Settings" aria-label="Settings">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- ==================== FRIEND PERSONAL VIEW ==================== -->
+    <main id="user-view" class="hidden">
       <div class="hero-card">
-        <div class="hero-label">Total owed to you</div>
-        <div id="total-owed" class="hero-amount">रु 0</div>
-        <div class="hero-actions">
-          <button id="btn-hero-add" class="hero-cta">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
-              <line x1="12" y1="5" x2="12" y2="19"/>
-              <line x1="5" y1="12" x2="19" y2="12"/>
-            </svg>
-            Add Expense
-          </button>
-          <button id="btn-hero-pay" class="hero-cta secondary">Record Payment</button>
-        </div>
+        <div id="user-greeting" class="hero-label">Your balance</div>
+        <div id="user-balance" class="hero-amount">रु 0</div>
+        <div id="user-fullname" class="muted" style="font-size:13px;"></div>
       </div>
 
       <div class="section-row">
-        <h2 class="section-title">Friends</h2>
-        <span id="friends-count" class="section-meta">5 people</span>
+        <h2 class="section-title">Your History</h2>
+        <span id="user-log-count" class="section-meta"></span>
       </div>
 
-      <div id="balances-list" class="card list-card">
-        <!-- Populated by app.js -->
+      <div class="search-wrap" style="margin-bottom:12px;">
+        <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+          <circle cx="11" cy="11" r="7"/>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+        <input id="user-search" type="search" placeholder="Search your logs..." />
       </div>
-    </section>
 
-    <!-- ==================== TAB 2: ADD EXPENSE ==================== -->
-    <section id="tab-add" class="tab-panel">
-      <!-- Locked state -->
-      <div id="admin-lock" class="card lock-card hidden">
-        <div class="lock-circle" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="4" y="11" width="16" height="10" rx="2.5"/>
-            <path d="M8 11V7a4 4 0 0 1 8 0v4"/>
-          </svg>
+      <div id="user-history-list" class="history-list"></div>
+    </main>
+
+    <!-- ==================== ADMIN VIEW ==================== -->
+    <main id="admin-view" class="hidden">
+      <!-- TAB 1: HOME / BALANCES -->
+      <section id="tab-balances" class="tab-panel active">
+        <div class="hero-card">
+          <div class="hero-label">Total owed to you</div>
+          <div id="total-owed" class="hero-amount">रु 0</div>
+          <div class="hero-actions">
+            <button id="btn-hero-add" class="hero-cta">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                <line x1="12" y1="5" x2="12" y2="19"/>
+                <line x1="5" y1="12" x2="19" y2="12"/>
+              </svg>
+              Add Expense
+            </button>
+            <button id="btn-hero-pay" class="hero-cta secondary">Record Payment</button>
+          </div>
         </div>
-        <h2 class="lock-title">Enter Admin PIN</h2>
-        <p class="muted">Unlock once on this phone to log expenses. Friends can view balances without a PIN.</p>
-        <input id="pin-input" type="password" inputmode="numeric" placeholder="••••" autocomplete="off" />
-        <button id="btn-unlock" class="btn-primary">Unlock</button>
-        <p id="pin-error" class="error-text hidden"></p>
-      </div>
 
-      <!-- Unlocked Admin Entry Form -->
-      <div id="admin-form" class="hidden">
+        <div class="section-row">
+          <h2 class="section-title">Friends</h2>
+          <span id="friends-count" class="section-meta">5 people</span>
+        </div>
+
+        <div id="balances-list" class="card list-card"></div>
+      </section>
+
+      <!-- TAB 2: ADD EXPENSE -->
+      <section id="tab-add" class="tab-panel">
         <div class="quick-bar">
           <svg class="quick-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
@@ -126,7 +160,7 @@
           <button class="seg-btn" data-mode="payment">Payment</button>
         </div>
 
-        <!-- MODE A: Custom per-person amounts -->
+        <!-- MODE A: Custom -->
         <div id="mode-custom" class="mode-panel active">
           <div class="card list-card">
             <div class="card-toolbar">
@@ -147,7 +181,7 @@
           </div>
         </div>
 
-        <!-- MODE B: Equal Split -->
+        <!-- MODE B: Split -->
         <div id="mode-split" class="mode-panel">
           <div class="card padded">
             <div class="split-top">
@@ -170,7 +204,7 @@
           </div>
         </div>
 
-        <!-- MODE C: Payment / Settlement -->
+        <!-- MODE C: Payment -->
         <div id="mode-payment" class="mode-panel">
           <div class="card padded">
             <div class="field-label" style="margin-top:0;">Received from</div>
@@ -187,7 +221,7 @@
           </div>
         </div>
 
-        <!-- Shared Remarks + Presets -->
+        <!-- Shared Remarks -->
         <div class="card padded">
           <label class="field-label" for="entry-remarks" style="margin-top:0;">Note</label>
           <input id="entry-remarks" type="text" placeholder="e.g. khaja, momo, canteen, taxi" />
@@ -199,70 +233,70 @@
 
         <!-- Submit -->
         <button id="btn-submit" class="btn-primary btn-large">Save Expense</button>
-      </div>
-    </section>
+      </section>
 
-    <!-- ==================== TAB 3: HISTORY ==================== -->
-    <section id="tab-history" class="tab-panel">
-      <div class="history-controls">
-        <div class="search-wrap">
-          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
-            <circle cx="11" cy="11" r="7"/>
-            <line x1="21" y1="21" x2="16.65" y2="16.65"/>
-          </svg>
-          <input id="history-search" type="search" placeholder="Search notes or dates..." />
+      <!-- TAB 3: HISTORY -->
+      <section id="tab-history" class="tab-panel">
+        <div class="history-controls">
+          <div class="search-wrap">
+            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+              <circle cx="11" cy="11" r="7"/>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+            </svg>
+            <input id="history-search" type="search" placeholder="Search notes or dates..." />
+          </div>
+          <div id="history-filter-chips" class="preset-row"></div>
         </div>
-        <div id="history-filter-chips" class="preset-row"></div>
-      </div>
 
-      <div id="friend-banner" class="friend-banner hidden">
-        <div class="friend-banner-left">
-          <div id="fb-avatar" class="avatar av-0">K</div>
-          <div>
-            <div id="fb-name" class="friend-name">Kaushal</div>
-            <div id="fb-bal" class="fb-balance">रु 0</div>
+        <div id="friend-banner" class="friend-banner hidden">
+          <div class="friend-banner-left">
+            <div id="fb-avatar" class="avatar av-0">K</div>
+            <div>
+              <div id="fb-name" class="friend-name">Kaushal</div>
+              <div id="fb-bal" class="fb-balance">रु 0</div>
+            </div>
+          </div>
+          <div class="friend-banner-actions">
+            <button type="button" id="btn-fb-copy" class="fb-btn">Copy</button>
+            <button type="button" id="btn-fb-settle" class="fb-btn primary">Settle</button>
           </div>
         </div>
-        <div class="friend-banner-actions">
-          <button type="button" id="btn-fb-copy" class="fb-btn">Copy</button>
-          <button type="button" id="btn-fb-settle" class="fb-btn primary">Settle</button>
+
+        <div id="undo-banner" class="undo-banner hidden">
+          <span id="undo-text">Last entry saved</span>
+          <button id="btn-undo" class="btn-danger-sm">Undo</button>
         </div>
-      </div>
 
-      <div id="undo-banner" class="undo-banner hidden">
-        <span id="undo-text">Last entry saved</span>
-        <button id="btn-undo" class="btn-danger-sm">Undo</button>
-      </div>
+        <div id="history-list" class="history-list"></div>
+      </section>
+    </main>
 
-      <div id="history-list" class="history-list"></div>
-    </section>
-  </main>
-
-  <!-- Native Bottom Tab Bar -->
-  <nav class="tabbar" aria-label="Primary Navigation">
-    <button class="nav-btn active" data-tab="balances">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1V9.5z"/>
-      </svg>
-      <span>Home</span>
-    </button>
-    <button class="nav-btn nav-add" data-tab="add">
-      <span class="add-pill">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round">
-          <line x1="12" y1="5" x2="12" y2="19"/>
-          <line x1="5" y1="12" x2="19" y2="12"/>
+    <!-- Native Bottom Tab Bar (Admin Only) -->
+    <nav id="admin-tabbar" class="tabbar hidden" aria-label="Primary Navigation">
+      <button class="nav-btn active" data-tab="balances">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1V9.5z"/>
         </svg>
-      </span>
-      <span>Add</span>
-    </button>
-    <button class="nav-btn" data-tab="history">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-        <circle cx="12" cy="12" r="9"/>
-        <polyline points="12 7 12 12 15.5 14"/>
-      </svg>
-      <span>History</span>
-    </button>
-  </nav>
+        <span>Home</span>
+      </button>
+      <button class="nav-btn nav-add" data-tab="add">
+        <span class="add-pill">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round">
+            <line x1="12" y1="5" x2="12" y2="19"/>
+            <line x1="5" y1="12" x2="19" y2="12"/>
+          </svg>
+        </span>
+        <span>Add</span>
+      </button>
+      <button class="nav-btn" data-tab="history">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="9"/>
+          <polyline points="12 7 12 12 15.5 14"/>
+        </svg>
+        <span>History</span>
+      </button>
+    </nav>
+  </div>
 
   <!-- Settings Modal -->
   <div id="settings-modal" class="modal hidden">
@@ -288,15 +322,17 @@
           <button type="button" class="font-opt" data-font="mono" style="font-family:'JetBrains Mono',monospace;">JetBrains Mono</button>
         </div>
 
-        <div class="divider"></div>
-        <label class="field-label" for="api-url-input" style="margin-top:0;">Apps Script Web App URL</label>
-        <input id="api-url-input" type="url" placeholder="https://script.google.com/macros/s/.../exec" style="font-size:13px;" />
-        <button id="btn-save-url" class="btn-primary" style="margin-top:10px;">Save URL</button>
+        <div id="admin-endpoint-section" class="hidden">
+          <div class="divider"></div>
+          <label class="field-label" for="api-url-input" style="margin-top:0;">Apps Script Web App URL</label>
+          <input id="api-url-input" type="url" placeholder="https://script.google.com/macros/s/.../exec" style="font-size:13px;" />
+          <button id="btn-save-url" class="btn-primary" style="margin-top:10px;">Save URL</button>
+        </div>
 
         <div class="divider"></div>
-        <div id="admin-status-row" class="status-row">
-          <span id="admin-status-text" class="muted">Read-only mode</span>
-          <button id="btn-lock-admin" class="btn-danger-sm hidden">Lock Admin</button>
+        <div class="status-row">
+          <span id="signed-in-as" class="muted">Not signed in</span>
+          <button id="btn-logout" class="btn-danger-sm">Sign out</button>
         </div>
       </div>
     </div>
@@ -305,8 +341,8 @@
   <!-- Toast -->
   <div id="toast" class="toast hidden"></div>
 
-  <script src="config.js?v=9"></script>
-  <script src="calc.js?v=9"></script>
-  <script src="app.js?v=9"></script>
+  <script src="config.js?v=10"></script>
+  <script src="calc.js?v=10"></script>
+  <script src="app.js?v=10"></script>
 </body>
 </html>
