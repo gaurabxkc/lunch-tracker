@@ -44,7 +44,7 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="style.css?v=22" />
+  <link rel="stylesheet" href="style.css?v=23" />
 </head>
 <body>
   <!-- ==================== LOGIN SCREEN ==================== -->
@@ -97,10 +97,17 @@
             <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
           </svg>
         </button>
-        <button id="btn-refresh" class="icon-btn" title="Refresh" aria-label="Refresh">
+        <button id="btn-refresh" class="icon-btn" title="Refresh data" aria-label="Refresh data">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
             <polyline points="21 3 21 9 15 9"/>
+          </svg>
+        </button>
+        <button id="btn-update-app" class="icon-btn" title="Update app" aria-label="Update app">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="7 10 12 15 17 10"/>
+            <line x1="12" y1="15" x2="12" y2="3"/>
           </svg>
         </button>
         <button id="btn-settings" class="icon-btn" title="Settings" aria-label="Settings">
@@ -400,11 +407,38 @@
     </div>
   </div>
 
+  <!-- Update App Confirmation Modal -->
+  <div id="update-modal" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-sheet">
+      <div class="modal-handle"></div>
+      <div class="modal-header">
+        <h3>Update App</h3>
+        <button id="btn-close-update" class="icon-btn" aria-label="Close">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18"/>
+            <line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p class="muted" style="line-height:1.5;margin-bottom:16px;">
+          Fetch the latest version of Lunch Tracker? Your login and any unsynced offline entries stay completely safe.
+        </p>
+        <div class="confirm-actions">
+          <button type="button" id="btn-cancel-update" class="hero-cta secondary">Cancel</button>
+          <button type="button" id="btn-confirm-update" class="hero-cta">Update Now</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast -->
   <div id="toast" class="toast hidden"></div>
 
+  <script src="idb.js?v=23"></script>
   <script src="config.js?v=18"></script>
   <script src="calc.js?v=18"></script>
-  <script src="app.js?v=21"></script>
+  <script src="app.js?v=23"></script>
 </body>
 </html>
