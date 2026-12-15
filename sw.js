@@ -1,11 +1,11 @@
-const CACHE_NAME = "lunch-tracker-v18";
+const CACHE_NAME = "lunch-tracker-v19";
 const SHELL_ASSETS = [
   "./",
   "./index.html",
   "./style.css?v=18",
   "./config.js?v=18",
   "./calc.js?v=18",
-  "./app.js?v=18",
+  "./app.js?v=19",
   "./manifest.json",
   "./icon.svg?v=14",
   "./avatars/me.jpg?v=18",

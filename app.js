@@ -386,12 +386,18 @@
   // ==================== FRIEND PERSONAL VIEW ====================
   function renderUserView() {
     const u = state.user || { key: state.auth.username, label: state.auth.username, fullName: "", balance: 0 };
-    const bal = Number(u.balance) || 0;
+    // Flip sign for friend's perspective:
+    // Sheet +1011 (owes admin) -> Friend sees -रु 1,011 (red)
+    // Sheet -50 (admin owes friend) -> Friend sees +रु 50 (green)
+    const rawBal = Number(u.balance) || 0;
+    const myBal = rawBal === 0 ? 0 : -rawBal;
     const idx = friendIndex(u.key);
     $("user-avatar").className = `avatar av-${idx}`;
     $("user-avatar").innerHTML = friendAvatarHtml(u.key, u.label);
     $("user-greeting").textContent = `Hi ${u.label}, your balance`;
-    $("user-balance").textContent = formatRs(bal);
+    const balEl = $("user-balance");
+    balEl.textContent = (myBal > 0 ? "+" : "") + formatRs(myBal);
+    balEl.style.color = myBal < 0 ? "var(--neg)" : myBal > 0 ? "var(--pos)" : "var(--ink)";
     $("user-fullname").textContent = u.fullName || "";
 
     const q = state.userSearchQuery.trim().toLowerCase();
@@ -419,7 +425,7 @@
       }
       const g = groupMap.get(label);
       g.items.push(log);
-      g.total += Number(log.amount) || 0;
+      g.total += -(Number(log.amount) || 0);
     });
 
     list.innerHTML = "";
@@ -435,7 +441,8 @@
       list.appendChild(header);
 
       group.items.forEach((log) => {
-        const v = Number(log.amount) || 0;
+        const rawV = Number(log.amount) || 0;
+        const v = rawV === 0 ? 0 : -rawV; // Flipped for friend's perspective
         const cls = v > 0 ? "pos" : "neg";
         const sign = v > 0 ? "+" : "";
         const dateMeta = log.date
@@ -445,7 +452,7 @@
         card.className = "user-log-card";
         card.innerHTML = `
           <div>
-            <div class="log-remark">${escapeHtml((log.remarks || (v < 0 ? "PAYMENT" : "EXPENSE")).toUpperCase())}</div>
+            <div class="log-remark">${escapeHtml((log.remarks || (v > 0 ? "PAYMENT" : "EXPENSE")).toUpperCase())}</div>
             <div class="log-subdate">${escapeHtml(dateMeta)}</div>
           </div>
           <div class="user-log-amount ${cls}">${sign}${formatRs(v)}</div>
