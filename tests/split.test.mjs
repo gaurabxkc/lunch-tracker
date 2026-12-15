@@ -107,7 +107,7 @@ test("payment / settlement entry", () => {
   });
   assert.equal(res.me, 0);
   assert.deepEqual(res.amounts, { tirtha: -2000 });
-  assert.equal(res.remarks, "Tirtha payment");
+  assert.equal(res.remarks, "TIRTHA PAYMENT");
 });
 
 test("parseQuickEntry parses custom multi-person entry", () => {

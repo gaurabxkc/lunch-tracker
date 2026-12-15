@@ -84,11 +84,11 @@
     if (!friendKey || amt <= 0) {
       return { me: 0, amounts: {}, remarks: "" };
     }
-    const cleanRemarks = String(remarks || "").trim();
+    const cleanRemarks = String(remarks || "").trim().toUpperCase();
     return {
       me: 0,
       amounts: { [friendKey]: -amt },
-      remarks: cleanRemarks || `${friendLabel || friendKey} payment`,
+      remarks: cleanRemarks || `${String(friendLabel || friendKey).toUpperCase()} PAYMENT`,
     };
   }
 

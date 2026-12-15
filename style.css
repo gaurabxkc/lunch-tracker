@@ -105,6 +105,30 @@ body {
   background: var(--topbar-bg);
 }
 
+.brand-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.topbar-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 1.5px solid var(--border);
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: 14px;
+}
+#entry-remarks {
+  text-transform: uppercase;
+}
+#entry-remarks::placeholder {
+  text-transform: none;
+}
+
 .app-title {
   margin: 0;
   font-size: 21px;

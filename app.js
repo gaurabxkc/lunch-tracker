@@ -283,6 +283,13 @@
     $("admin-endpoint-section").classList.toggle("hidden", !isAdmin);
 
     $("topbar-title").textContent = isAdmin ? "Lunch Tracker" : "My Lunch";
+    const topAv = $("topbar-avatar");
+    if (isAdmin && CFG.ME_AVATAR) {
+      topAv.innerHTML = `<img src="${CFG.ME_AVATAR}" alt="Me" class="avatar-img" />`;
+      topAv.classList.remove("hidden");
+    } else {
+      topAv.classList.add("hidden");
+    }
     $("signed-in-as").textContent = isAdmin
       ? `Signed in as Admin (${state.auth.username})`
       : `Signed in as ${state.auth.username}`;
@@ -438,7 +445,7 @@
         card.className = "user-log-card";
         card.innerHTML = `
           <div>
-            <div class="log-remark">${escapeHtml(log.remarks || (v < 0 ? "Payment" : "Expense"))}</div>
+            <div class="log-remark">${escapeHtml((log.remarks || (v < 0 ? "PAYMENT" : "EXPENSE")).toUpperCase())}</div>
             <div class="log-subdate">${escapeHtml(dateMeta)}</div>
           </div>
           <div class="user-log-amount ${cls}">${sign}${formatRs(v)}</div>
@@ -452,8 +459,8 @@
   function renderDynamicPresets() {
     const counts = new Map();
     state.logs.forEach((l) => {
-      const r = String(l.remarks || "").trim().toLowerCase();
-      if (!r || r.includes("payment") || r.length > 22) return;
+      const r = String(l.remarks || "").trim().toUpperCase();
+      if (!r || r.includes("PAYMENT") || r.length > 22) return;
       counts.set(r, (counts.get(r) || 0) + 1);
     });
     const learned = Array.from(counts.entries())
@@ -674,7 +681,7 @@
         const pendingHtml = log.pending ? `<span class="pending-badge">Pending</span>` : "";
         card.innerHTML = `
           <div class="log-head">
-            <span class="log-remark">${escapeHtml(log.remarks || "Expense")}${pendingHtml}</span>
+            <span class="log-remark">${escapeHtml((log.remarks || "EXPENSE").toUpperCase())}${pendingHtml}</span>
             ${dateLabel ? `<span class="log-date">${escapeHtml(dateLabel)}</span>` : ""}
           </div>
           <div class="log-tags">${tags.join("")}</div>
@@ -971,7 +978,7 @@
   }
 
   function buildPayloadFromForm() {
-    const remarks = $("entry-remarks").value.trim();
+    const remarks = $("entry-remarks").value.trim().toUpperCase();
 
     if (state.addMode === "custom") {
       const amounts = {};
