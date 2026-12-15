@@ -4,7 +4,7 @@ window.LUNCH_CONFIG = {
   API_URL: "https://script.google.com/macros/s/AKfycbzE4TM_TpABdpCycXxfQnSqNvVzS7whvyEyhOowbb24186pdSb6g9QOt7R8MOjUJbMW/exec",
   FRIENDS: [
     { key: "kau_shal", label: "Kaushal", fullName: "Kaushal Ghimire", avatar: "avatars/kaushal.jpg" },
-    { key: "himans",   label: "Himans",  fullName: "Himans KC", avatar: "avatars/himans.jpg" },
+    { key: "himans",   label: "Himans",  fullName: "Himans KC", avatar: "avatars/himans.jpg?v=17" },
     { key: "b_raj",    label: "Biraj",   fullName: "Biraj Lamichhane", avatar: "avatars/biraj.jpg" },
     { key: "tirtha",   label: "Tirtha",  fullName: "Tirtharaj Paudyal", avatar: "avatars/tirtha.jpg" },
     { key: "prince",   label: "Prince",  fullName: "Prince", avatar: "avatars/prince.jpg" },
