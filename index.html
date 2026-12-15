@@ -40,7 +40,7 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="style.css?v=13" />
+  <link rel="stylesheet" href="style.css?v=15" />
 </head>
 <body>
   <!-- ==================== LOGIN SCREEN ==================== -->
@@ -108,9 +108,14 @@
     <!-- ==================== FRIEND PERSONAL VIEW ==================== -->
     <main id="user-view" class="hidden">
       <div class="hero-card">
-        <div id="user-greeting" class="hero-label">Your balance</div>
-        <div id="user-balance" class="hero-amount">रु 0</div>
-        <div id="user-fullname" class="muted" style="font-size:13px;"></div>
+        <div class="user-hero-head">
+          <div id="user-avatar" class="avatar av-0"></div>
+          <div>
+            <div id="user-greeting" class="hero-label">Your balance</div>
+            <div id="user-fullname" class="muted" style="font-size:12.5px;"></div>
+          </div>
+        </div>
+        <div id="user-balance" class="hero-amount" style="margin-bottom:4px;">रु 0</div>
       </div>
 
       <div class="section-row">
@@ -353,8 +358,8 @@
   <!-- Toast -->
   <div id="toast" class="toast hidden"></div>
 
-  <script src="config.js?v=13"></script>
-  <script src="calc.js?v=13"></script>
-  <script src="app.js?v=13"></script>
+  <script src="config.js?v=15"></script>
+  <script src="calc.js?v=15"></script>
+  <script src="app.js?v=15"></script>
 </body>
 </html>

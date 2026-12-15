@@ -79,6 +79,14 @@
     return f ? f.label : key;
   }
 
+  function friendAvatarHtml(key, label) {
+    const f = CFG.FRIENDS.find((x) => x.key === key);
+    if (f && f.avatar) {
+      return `<img src="${f.avatar}" alt="${escapeHtml(label || f.label)}" class="avatar-img" loading="eager" />`;
+    }
+    return escapeHtml((label || "?")[0].toUpperCase());
+  }
+
   function setSyncUI(statusText, mode = "ok") {
     $("sync-status").textContent = statusText;
     const cls =
@@ -370,8 +378,11 @@
 
   // ==================== FRIEND PERSONAL VIEW ====================
   function renderUserView() {
-    const u = state.user || { label: state.auth.username, fullName: "", balance: 0 };
+    const u = state.user || { key: state.auth.username, label: state.auth.username, fullName: "", balance: 0 };
     const bal = Number(u.balance) || 0;
+    const idx = friendIndex(u.key);
+    $("user-avatar").className = `avatar av-${idx}`;
+    $("user-avatar").innerHTML = friendAvatarHtml(u.key, u.label);
     $("user-greeting").textContent = `Hi ${u.label}, your balance`;
     $("user-balance").textContent = formatRs(bal);
     $("user-fullname").textContent = u.fullName || "";
@@ -491,7 +502,7 @@
       row.className = "balance-row";
       row.innerHTML = `
         <div class="friend-meta">
-          <div class="avatar av-${idx}">${(item.label || "?")[0].toUpperCase()}</div>
+          <div class="avatar av-${idx}">${friendAvatarHtml(item.key, item.label)}</div>
           <div>
             <div class="friend-name">${escapeHtml(item.label)}</div>
             <div class="friend-sub">${escapeHtml(item.fullName || "")}</div>
@@ -550,7 +561,7 @@
     const idx = friendIndex(key);
 
     $("fb-avatar").className = `avatar av-${idx}`;
-    $("fb-avatar").textContent = (item.label || "?")[0].toUpperCase();
+    $("fb-avatar").innerHTML = friendAvatarHtml(key, item.label);
     $("fb-name").textContent = item.label;
     const balEl = $("fb-bal");
     balEl.textContent = formatRs(bal);
@@ -790,7 +801,7 @@
       row.className = "friend-input-row";
       row.innerHTML = `
         <div class="friend-label-col">
-          <span class="mini-av av-${idx % 5}">${f.label[0]}</span>
+          <span class="mini-av av-${idx % 5}">${friendAvatarHtml(f.key, f.label)}</span>
           <label for="amt-${f.key}">${f.label}</label>
         </div>
         <div class="amt-wrap">
