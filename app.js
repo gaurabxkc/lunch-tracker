@@ -7,7 +7,7 @@
   const LS_CACHE = "lunch_state_cache";
   const LS_THEME = "khata_theme";
 
-  const FRIEND_COLOR_VARS = ["var(--f0)", "var(--f1)", "var(--f2)", "var(--f3)", "var(--f4)"];
+  const SEG_OPACITIES = [1, 0.72, 0.5, 0.32, 0.18];
 
   const state = {
     apiUrl: localStorage.getItem(LS_API_URL) || CFG.API_URL || "",
@@ -16,8 +16,8 @@
     logs: [],
     updatedAt: null,
     activeTab: "balances",
-    addMode: "custom", // custom | split | payment
-    splitInputMode: "total", // total | perPerson
+    addMode: "custom",
+    splitInputMode: "total",
     splitSelected: new Set(CFG.FRIENDS.map((f) => f.key)),
     splitIncludeMe: false,
     splitPaidBy: "me",
@@ -32,15 +32,10 @@
 
   function showToast(msg, type = "ok") {
     const el = $("toast");
-    el.textContent = msg;
+    el.textContent = msg.toUpperCase();
     el.className = `toast ${type}`;
     clearTimeout(showToast._t);
-    showToast._t = setTimeout(() => el.classList.add("hidden"), 2600);
-  }
-
-  function friendIndex(key) {
-    const idx = CFG.FRIENDS.findIndex((x) => x.key === key);
-    return idx >= 0 ? idx % 5 : 0;
+    showToast._t = setTimeout(() => el.classList.add("hidden"), 2400);
   }
 
   function friendLabel(key) {
@@ -51,7 +46,7 @@
   function setSyncUI(statusText, mode = "ok") {
     $("sync-status").textContent = statusText;
     const dot = $("sync-dot");
-    dot.className = "sync-dot" + (mode === "syncing" ? " syncing" : mode === "error" ? " error" : "");
+    dot.className = "sync-dot " + mode;
   }
 
   // ==================== THEME ====================
@@ -63,7 +58,7 @@
       document.documentElement.removeAttribute("data-theme");
     }
     const meta = $("meta-theme-color");
-    if (meta) meta.setAttribute("content", isDark ? "#141210" : "#F5F1E8");
+    if (meta) meta.setAttribute("content", isDark ? "#000000" : "#F4F4F5");
   }
 
   function toggleTheme() {
@@ -76,20 +71,20 @@
   // ==================== API ====================
   async function apiGet() {
     if (!state.apiUrl) {
-      setSyncUI("Set API URL in Settings", "error");
+      setSyncUI("NO ENDPOINT", "error");
       return;
     }
-    setSyncUI("Syncing...", "syncing");
+    setSyncUI("SYNCING...", "syncing");
     try {
       const res = await fetch(`${state.apiUrl}?action=state&limit=60`, {
         method: "GET",
       });
       const data = await res.json();
-      if (!data.ok) throw new Error(data.error || "Failed to load");
+      if (!data.ok) throw new Error(data.error || "Sync failed");
       applyState(data);
       localStorage.setItem(LS_CACHE, JSON.stringify(data));
     } catch (err) {
-      setSyncUI("Offline", "error");
+      setSyncUI("OFFLINE", "error");
       showToast(err.message || "Sync failed", "err");
     }
   }
@@ -116,8 +111,9 @@
     const t = new Date(state.updatedAt).toLocaleTimeString([], {
       hour: "2-digit",
       minute: "2-digit",
+      hour12: false,
     });
-    setSyncUI(`Synced ${t}`, "ok");
+    setSyncUI(`SYNCED ${t}`, "ok");
 
     renderBalances();
     renderHistory();
@@ -138,35 +134,34 @@
 
     const total = items.reduce((s, x) => s + (Number(x.balance) || 0), 0);
     $("total-owed").textContent = formatRs(total);
-    $("friends-count").textContent = `${items.length} accounts`;
+    $("friends-count").textContent = `${String(items.length).padStart(2, "0")} ACTIVE`;
 
-    // Proportional bar across positive balances
+    // Monochrome stepped proportional bar
     const bar = $("share-bar");
     const posTotal = items.reduce((s, x) => s + Math.max(0, Number(x.balance) || 0), 0);
     bar.innerHTML = "";
     if (posTotal > 0) {
-      items.forEach((item) => {
+      items.forEach((item, idx) => {
         const b = Math.max(0, Number(item.balance) || 0);
         if (b <= 0) return;
         const seg = document.createElement("div");
         seg.className = "share-seg";
         seg.style.width = `${(b / posTotal) * 100}%`;
-        seg.style.background = FRIEND_COLOR_VARS[friendIndex(item.key)];
+        seg.style.opacity = String(SEG_OPACITIES[idx % SEG_OPACITIES.length]);
         seg.title = `${item.label}: ${formatRs(b)}`;
         bar.appendChild(seg);
       });
     }
 
     list.innerHTML = "";
-    items.forEach((item) => {
+    items.forEach((item, idx) => {
       const bal = Number(item.balance) || 0;
       const cls = bal > 0 ? "pos" : bal < 0 ? "neg" : "zero";
-      const idx = friendIndex(item.key);
       const row = document.createElement("div");
       row.className = "balance-row";
       row.innerHTML = `
         <div class="friend-meta">
-          <div class="monogram t-${idx}">${(item.label || "?")[0]}</div>
+          <div class="row-idx">${String(idx + 1).padStart(2, "0")}</div>
           <div>
             <div class="friend-name">${escapeHtml(item.label)}</div>
             <div class="friend-sub">${escapeHtml(item.fullName || "")}</div>
@@ -174,9 +169,7 @@
         </div>
         <div class="balance-right">
           <div class="balance-val ${cls}">${formatRs(bal)}</div>
-          <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <polyline points="9 18 15 12 9 6"/>
-          </svg>
+          <span class="row-arrow">→</span>
         </div>
       `;
       row.addEventListener("click", () => {
@@ -192,7 +185,7 @@
   function renderHistoryFilterChips() {
     const wrap = $("history-filter-chips");
     wrap.innerHTML = "";
-    const options = [{ key: "all", label: "All" }, ...CFG.FRIENDS];
+    const options = [{ key: "all", label: "ALL" }, ...CFG.FRIENDS.map((f) => ({ key: f.key, label: f.label.toUpperCase() }))];
     options.forEach((opt) => {
       const btn = document.createElement("button");
       btn.type = "button";
@@ -226,13 +219,13 @@
     const undoBanner = $("undo-banner");
     if (state.pin && state.lastAddedRow && state.logs[0] && state.logs[0].rowIndex === state.lastAddedRow) {
       undoBanner.classList.remove("hidden");
-      $("undo-text").textContent = `Recorded: ${state.logs[0].remarks || "Entry"}`;
+      $("undo-text").textContent = `ROW ${state.lastAddedRow} // ${(state.logs[0].remarks || "ENTRY").toUpperCase()}`;
     } else {
       undoBanner.classList.add("hidden");
     }
 
     if (!filtered.length) {
-      list.innerHTML = `<div class="sheet-card muted" style="text-align:center;padding:24px;">No matching entries</div>`;
+      list.innerHTML = `<div class="panel-box mono-sub" style="text-align:center;padding:24px;">NO MATCHING ENTRIES</div>`;
       return;
     }
 
@@ -243,21 +236,21 @@
 
       const tags = [];
       if (log.me) {
-        tags.push(`<span class="log-tag me">Me ${formatRs(log.me)}</span>`);
+        tags.push(`<span class="log-tag me">ME ${formatRs(log.me)}</span>`);
       }
       CFG.FRIENDS.forEach((f) => {
         const v = Number(log.amounts && log.amounts[f.key]) || 0;
         if (v !== 0) {
           const cls = v > 0 ? "pos" : "neg";
           const sign = v > 0 ? "+" : "";
-          tags.push(`<span class="log-tag ${cls}">${f.label} ${sign}${v}</span>`);
+          tags.push(`<span class="log-tag ${cls}">${f.label.toUpperCase()} ${sign}${v}</span>`);
         }
       });
 
       card.innerHTML = `
         <div class="log-head">
           <span class="log-remark">${escapeHtml(log.remarks || "Expense")}</span>
-          <span class="log-date">${escapeHtml(log.date || `Row ${log.rowIndex}`)}</span>
+          <span class="log-date">${escapeHtml(log.date || `#${log.rowIndex}`)}</span>
         </div>
         <div class="log-tags">${tags.join("")}</div>
       `;
@@ -284,7 +277,7 @@
       row.className = "friend-input-row";
       row.innerHTML = `
         <div class="friend-label-col">
-          <span class="mini-dot" style="background:${FRIEND_COLOR_VARS[idx % 5]}"></span>
+          <span class="idx-tiny">${String(idx + 1).padStart(2, "0")}</span>
           <label for="amt-${f.key}">${f.label}</label>
         </div>
         <div class="amt-wrap">
@@ -429,7 +422,7 @@
         updatePaymentHint();
         updatePreview();
       } else {
-        showToast("Balance is already settled", "err");
+        showToast("Already settled", "err");
       }
     });
 
@@ -440,12 +433,12 @@
     const item = state.balances.find((b) => b.key === state.paymentFriend);
     const cur = item ? Number(item.balance) || 0 : 0;
     const payAmt = Math.abs(Number($("payment-amount").value) || 0);
-    const label = friendLabel(state.paymentFriend);
+    const label = friendLabel(state.paymentFriend).toUpperCase();
     if (payAmt > 0) {
       const next = Math.round((cur - payAmt) * 100) / 100;
-      $("payment-current-bal").textContent = `${label}: ${formatRs(cur)}  →  ${formatRs(next)}`;
+      $("payment-current-bal").textContent = `${label}: ${formatRs(cur)} -> ${formatRs(next)}`;
     } else {
-      $("payment-current-bal").textContent = `${label}'s current balance: ${formatRs(cur)}`;
+      $("payment-current-bal").textContent = `${label} BAL: ${formatRs(cur)}`;
     }
   }
 
@@ -488,17 +481,17 @@
     const preview = $("entry-preview");
     const p = buildPayloadFromForm();
     const parts = [];
-    if (p.me) parts.push(`Me ${p.me}`);
+    if (p.me) parts.push(`ME ${p.me}`);
     Object.entries(p.amounts || {}).forEach(([k, v]) => {
-      parts.push(`${friendLabel(k)} ${v > 0 ? "+" : ""}${v}`);
+      parts.push(`${friendLabel(k).toUpperCase()} ${v > 0 ? "+" : ""}${v}`);
     });
 
     if (!parts.length) {
       preview.classList.add("hidden");
       return;
     }
-    const note = p.remarks ? ` · "${p.remarks}"` : "";
-    preview.textContent = `Slip: ${parts.join(" / ")}${note}`;
+    const note = p.remarks ? ` // "${p.remarks}"` : "";
+    preview.textContent = `${parts.join(" | ")}${note}`;
     preview.classList.remove("hidden");
   }
 
@@ -527,7 +520,7 @@
     state.submitting = true;
     const btn = $("btn-submit");
     btn.disabled = true;
-    btn.textContent = "Recording...";
+    btn.textContent = "COMMITTING...";
 
     try {
       const res = await apiPost({
@@ -541,14 +534,14 @@
       applyState(res);
       localStorage.setItem(LS_CACHE, JSON.stringify(res));
       clearForm();
-      showToast("Recorded to sheet");
+      showToast("Committed to sheet");
       switchTab("balances");
     } catch (err) {
       showToast(err.message || "Failed to save", "err");
     } finally {
       state.submitting = false;
       btn.disabled = false;
-      btn.textContent = "Record Entry";
+      btn.textContent = "COMMIT ENTRY →";
     }
   }
 
@@ -558,8 +551,8 @@
     $("admin-lock").classList.toggle("hidden", unlocked);
     $("admin-form").classList.toggle("hidden", !unlocked);
     $("admin-status-text").textContent = unlocked
-      ? "Admin unlocked on this device"
-      : "Read-only mode";
+      ? "ADMIN UNLOCKED"
+      : "READ-ONLY MODE";
     $("btn-lock-admin").classList.toggle("hidden", !unlocked);
   }
 
@@ -568,12 +561,12 @@
     const errEl = $("pin-error");
     errEl.classList.add("hidden");
     if (!pin) {
-      errEl.textContent = "Enter your PIN";
+      errEl.textContent = "ENTER PIN";
       errEl.classList.remove("hidden");
       return;
     }
     $("btn-unlock").disabled = true;
-    $("btn-unlock").textContent = "Verifying...";
+    $("btn-unlock").textContent = "VERIFYING...";
     try {
       await apiPost({ action: "verify_pin", pin });
       state.pin = pin;
@@ -582,11 +575,11 @@
       updateAdminUI();
       showToast("Admin unlocked");
     } catch (err) {
-      errEl.textContent = err.message || "Incorrect PIN";
+      errEl.textContent = (err.message || "Incorrect PIN").toUpperCase();
       errEl.classList.remove("hidden");
     } finally {
       $("btn-unlock").disabled = false;
-      $("btn-unlock").textContent = "Unlock Logging";
+      $("btn-unlock").textContent = "UNLOCK";
     }
   }
 
@@ -602,7 +595,7 @@
       state.lastAddedRow = null;
       applyState(res);
       localStorage.setItem(LS_CACHE, JSON.stringify(res));
-      showToast("Entry removed");
+      showToast("Entry undone");
     } catch (err) {
       showToast(err.message || "Could not undo", "err");
     } finally {
@@ -615,20 +608,15 @@
     state.activeTab = tab;
     document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
     $(`tab-${tab}`).classList.add("active");
-    document.querySelectorAll(".dock-btn").forEach((b) => {
+    document.querySelectorAll(".bar-btn").forEach((b) => {
       b.classList.toggle("active", b.dataset.tab === tab);
     });
   }
 
   function init() {
-    // Slip header date
-    $("slip-date").textContent = new Date().toLocaleDateString("en-GB", {
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-    });
+    const now = new Date();
+    $("slip-date").textContent = `${now.getFullYear()}.${String(now.getMonth() + 1).padStart(2, "0")}.${String(now.getDate()).padStart(2, "0")}`;
 
-    // Listen to OS theme changes if user hasn't manually overridden
     window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", (e) => {
       if (!localStorage.getItem(LS_THEME)) {
         applyTheme(e.matches ? "dark" : "light");
@@ -644,7 +632,7 @@
     renderHistoryFilterChips();
     updateAdminUI();
 
-    document.querySelectorAll(".dock-btn").forEach((btn) => {
+    document.querySelectorAll(".bar-btn").forEach((btn) => {
       btn.addEventListener("click", () => switchTab(btn.dataset.tab));
     });
 
@@ -684,7 +672,7 @@
       localStorage.removeItem(LS_PIN);
       updateAdminUI();
       closeSettings();
-      showToast("Locked to read-only");
+      showToast("Locked");
     });
 
     if ("serviceWorker" in navigator) {

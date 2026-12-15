@@ -1,11 +1,11 @@
 {
-  "name": "Khata — Lunch Ledger",
-  "short_name": "Khata",
-  "description": "Warm paper lunch & group expense ledger synced with Google Sheets",
+  "name": "KHATA // 01",
+  "short_name": "KHATA",
+  "description": "Swiss monochrome lunch & group ledger synced with Google Sheets",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#F5F1E8",
-  "theme_color": "#F5F1E8",
+  "background_color": "#000000",
+  "theme_color": "#000000",
   "orientation": "portrait",
   "icons": [
     {
