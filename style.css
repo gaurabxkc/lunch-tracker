@@ -33,6 +33,12 @@
   --radius-sm: 12px;
 }
 
+[data-font="inter"]   { --font: "Inter", -apple-system, BlinkMacSystemFont, sans-serif; }
+[data-font="jakarta"] { --font: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif; }
+[data-font="dm"]      { --font: "DM Sans", -apple-system, BlinkMacSystemFont, sans-serif; }
+[data-font="space"]   { --font: "Space Grotesk", -apple-system, BlinkMacSystemFont, sans-serif; }
+[data-font="mono"]    { --font: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace; }
+
 [data-theme="dark"] {
   --bg: #0E0F0C;
   --surface: #171915;
@@ -816,6 +822,28 @@ input::placeholder { color: var(--muted); opacity: 0.7; }
 .modal-header h3 { margin: 0; font-size: 18px; font-weight: 700; }
 .divider { height: 1px; background: var(--border); margin: 18px 0; }
 .status-row { display: flex; justify-content: space-between; align-items: center; }
+
+.font-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.font-opt {
+  background: var(--surface-2);
+  color: var(--ink);
+  border: 1.5px solid transparent;
+  border-radius: 11px;
+  padding: 8px 13px;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+.font-opt.active {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
+}
 
 .toast {
   position: fixed;

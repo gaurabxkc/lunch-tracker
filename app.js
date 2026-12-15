@@ -6,6 +6,7 @@
   const LS_PIN = "lunch_admin_pin";
   const LS_CACHE = "lunch_state_cache";
   const LS_THEME = "lunch_theme";
+  const LS_FONT = "lunch_font";
 
   const state = {
     apiUrl: localStorage.getItem(LS_API_URL) || CFG.API_URL || "",
@@ -638,6 +639,22 @@
     });
 
     // Settings modal
+    const applyFont = (font) => {
+      document.documentElement.setAttribute("data-font", font);
+      localStorage.setItem(LS_FONT, font);
+      document.querySelectorAll(".font-opt").forEach((b) => {
+        b.classList.toggle("active", b.dataset.font === font);
+      });
+    };
+    const initialFont = localStorage.getItem(LS_FONT) || "inter";
+    document.querySelectorAll(".font-opt").forEach((b) => {
+      b.classList.toggle("active", b.dataset.font === initialFont);
+      b.addEventListener("click", () => {
+        applyFont(b.dataset.font);
+        showToast(`Font: ${b.textContent}`);
+      });
+    });
+
     $("btn-settings").addEventListener("click", () => {
       $("api-url-input").value = state.apiUrl;
       $("settings-modal").classList.remove("hidden");

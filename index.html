@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" href="icon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script>
     (function () {
       var saved = localStorage.getItem("lunch_theme");
@@ -21,6 +21,10 @@
         document.documentElement.setAttribute("data-theme", "dark");
         var m = document.getElementById("meta-theme-color");
         if (m) m.setAttribute("content", "#0E0F0C");
+      }
+      var savedFont = localStorage.getItem("lunch_font");
+      if (savedFont) {
+        document.documentElement.setAttribute("data-font", savedFont);
       }
     })();
   </script>
@@ -243,6 +247,16 @@
         </button>
       </div>
       <div class="modal-body">
+        <label class="field-label" style="margin-top:0;">Font Family</label>
+        <div id="font-options" class="font-grid">
+          <button type="button" class="font-opt active" data-font="inter" style="font-family:'Inter',sans-serif;">Inter</button>
+          <button type="button" class="font-opt" data-font="jakarta" style="font-family:'Plus Jakarta Sans',sans-serif;">Plus Jakarta</button>
+          <button type="button" class="font-opt" data-font="dm" style="font-family:'DM Sans',sans-serif;">DM Sans</button>
+          <button type="button" class="font-opt" data-font="space" style="font-family:'Space Grotesk',sans-serif;">Space Grotesk</button>
+          <button type="button" class="font-opt" data-font="mono" style="font-family:'JetBrains Mono',monospace;">JetBrains Mono</button>
+        </div>
+
+        <div class="divider"></div>
         <label class="field-label" for="api-url-input" style="margin-top:0;">Apps Script Web App URL</label>
         <input id="api-url-input" type="url" placeholder="https://script.google.com/macros/s/.../exec" style="font-size:13px;" />
         <button id="btn-save-url" class="btn-primary" style="margin-top:10px;">Save URL</button>
