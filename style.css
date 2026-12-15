@@ -862,3 +862,186 @@ input::placeholder { color: var(--muted); opacity: 0.7; }
 }
 .toast.ok { background: var(--accent); color: var(--accent-ink); }
 .toast.err { background: var(--neg); color: #FFFFFF; }
+
+/* ==================== UX ENHANCEMENTS (CLUTTER-FREE) ==================== */
+
+/* Quick-type bar */
+.quick-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 5px 6px 5px 12px;
+  margin-bottom: 12px;
+  box-shadow: var(--shadow);
+}
+.quick-bar:focus-within { border-color: var(--accent-strong); }
+.quick-icon {
+  width: 16px;
+  height: 16px;
+  color: var(--accent-strong);
+  flex-shrink: 0;
+}
+.quick-bar input {
+  background: transparent !important;
+  border: none !important;
+  padding: 6px 2px !important;
+  font-size: 13.5px;
+}
+.quick-fill-btn {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border: none;
+  border-radius: 10px;
+  padding: 7px 12px;
+  font-family: var(--font);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+/* Custom card toolbar (Total + Repeat last + Clear) */
+.card-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-2);
+}
+.toolbar-total {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.toolbar-actions {
+  display: flex;
+  gap: 12px;
+}
+.text-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  font-family: var(--font);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--accent-strong);
+  cursor: pointer;
+}
+.text-btn.muted-btn { color: var(--muted); }
+
+/* Split top row with Whole रु pill */
+.split-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+  gap: 8px;
+}
+.round-pill {
+  background: var(--surface-2);
+  color: var(--muted);
+  border: 1.5px solid transparent;
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-family: var(--font);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.round-pill.active {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  border-color: var(--accent-strong);
+}
+
+/* Friend Detail Banner (History tab when filtered by 1 friend) */
+.friend-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  box-shadow: var(--shadow);
+}
+.friend-banner-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.fb-balance {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--pos);
+  font-variant-numeric: tabular-nums;
+}
+.fb-balance.neg { color: var(--neg); }
+.friend-banner-actions {
+  display: flex;
+  gap: 6px;
+}
+.fb-btn {
+  background: var(--surface-2);
+  color: var(--ink);
+  border: none;
+  border-radius: 999px;
+  padding: 7px 13px;
+  font-family: var(--font);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.fb-btn.primary {
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 700;
+}
+
+/* Grouped History Date Headers */
+.date-group-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 10px 4px 4px;
+}
+.date-group-header:first-child { padding-top: 2px; }
+.date-group-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.date-group-total {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Skeleton loading */
+.skel-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 15px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.skel-row:last-child { border-bottom: none; }
+.skel-box {
+  background: var(--surface-2);
+  border-radius: 8px;
+  animation: skelPulse 1.3s ease-in-out infinite;
+}
+@keyframes skelPulse {
+  0%, 100% { opacity: 0.5; }
+  50% { opacity: 1; }
+}

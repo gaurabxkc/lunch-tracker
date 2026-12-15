@@ -1,5 +1,5 @@
 (function () {
-  const { calcEqualSplit, calcPayment, formatRs } = window.LunchCalc;
+  const { calcEqualSplit, calcPayment, parseQuickEntry, formatRs } = window.LunchCalc;
   const CFG = window.LUNCH_CONFIG;
 
   const LS_API_URL = "lunch_api_url";
@@ -13,10 +13,12 @@
     pin: localStorage.getItem(LS_PIN) || "",
     balances: [],
     logs: [],
+    hasLoaded: false,
     updatedAt: null,
     activeTab: "balances",
     addMode: "custom",
     splitInputMode: "total",
+    splitWholeRupees: true,
     splitSelected: new Set(CFG.FRIENDS.map((f) => f.key)),
     splitIncludeMe: false,
     splitPaidBy: "me",
@@ -28,6 +30,12 @@
   };
 
   const $ = (id) => document.getElementById(id);
+
+  function haptic(ms = 10) {
+    try {
+      if (navigator.vibrate) navigator.vibrate(ms);
+    } catch (_) {}
+  }
 
   function showToast(msg, type = "ok") {
     const el = $("toast");
@@ -65,10 +73,32 @@
   }
 
   function toggleTheme() {
+    haptic(8);
     const currentDark = document.documentElement.getAttribute("data-theme") === "dark";
     const next = currentDark ? "light" : "dark";
     localStorage.setItem(LS_THEME, next);
     applyTheme(next);
+  }
+
+  // ==================== SKELETONS ====================
+  function renderSkeletons() {
+    $("total-owed").innerHTML = `<span class="skel-box" style="display:inline-block;width:150px;height:40px;"></span>`;
+    const list = $("balances-list");
+    list.innerHTML = Array.from({ length: 5 })
+      .map(
+        () => `
+      <div class="skel-row">
+        <div style="display:flex;align-items:center;gap:12px;">
+          <div class="skel-box" style="width:40px;height:40px;border-radius:50%;"></div>
+          <div>
+            <div class="skel-box" style="width:84px;height:14px;margin-bottom:6px;"></div>
+            <div class="skel-box" style="width:120px;height:11px;"></div>
+          </div>
+        </div>
+        <div class="skel-box" style="width:64px;height:16px;"></div>
+      </div>`
+      )
+      .join("");
   }
 
   // ==================== API ====================
@@ -78,6 +108,7 @@
       return;
     }
     setSyncUI("Syncing...", "syncing");
+    if (!state.hasLoaded) renderSkeletons();
     try {
       const res = await fetch(`${state.apiUrl}?action=state&limit=60`, { method: "GET" });
       const data = await res.json();
@@ -105,6 +136,7 @@
   function applyState(data) {
     state.balances = data.balances || [];
     state.logs = data.logs || [];
+    state.hasLoaded = true;
     state.updatedAt = data.updatedAt || new Date().toISOString();
 
     const t = new Date(state.updatedAt).toLocaleTimeString([], {
@@ -114,8 +146,38 @@
     setSyncUI(`Updated ${t}`, "ok");
 
     renderBalances();
+    renderDynamicPresets();
     renderHistory();
     updatePaymentHint();
+  }
+
+  // ==================== DYNAMIC REMARK PRESETS ====================
+  function renderDynamicPresets() {
+    const counts = new Map();
+    state.logs.forEach((l) => {
+      const r = String(l.remarks || "").trim().toLowerCase();
+      if (!r || r.includes("payment") || r.length > 22) return;
+      counts.set(r, (counts.get(r) || 0) + 1);
+    });
+    const learned = Array.from(counts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .map(([word]) => word);
+
+    const merged = Array.from(new Set([...learned, ...CFG.REMARK_PRESETS])).slice(0, 8);
+    const presetWrap = $("remark-presets");
+    presetWrap.innerHTML = "";
+    merged.forEach((word) => {
+      const pill = document.createElement("button");
+      pill.type = "button";
+      pill.className = "preset-pill";
+      pill.textContent = word;
+      pill.addEventListener("click", () => {
+        haptic(8);
+        $("entry-remarks").value = word;
+        updatePreview();
+      });
+      presetWrap.appendChild(pill);
+    });
   }
 
   // ==================== RENDERERS ====================
@@ -157,6 +219,7 @@
         </div>
       `;
       row.addEventListener("click", () => {
+        haptic(8);
         state.historyFilter = item.key;
         renderHistoryFilterChips();
         renderHistory();
@@ -176,12 +239,52 @@
       btn.className = `preset-pill ${state.historyFilter === opt.key ? "active" : ""}`;
       btn.textContent = opt.label;
       btn.addEventListener("click", () => {
+        haptic(8);
         state.historyFilter = opt.key;
         renderHistoryFilterChips();
         renderHistory();
       });
       wrap.appendChild(btn);
     });
+  }
+
+  function renderFriendBanner(filteredLogs) {
+    const banner = $("friend-banner");
+    if (state.historyFilter === "all") {
+      banner.classList.add("hidden");
+      return;
+    }
+    const key = state.historyFilter;
+    const item = state.balances.find((b) => b.key === key) || {
+      key,
+      label: friendLabel(key),
+      balance: 0,
+    };
+    const bal = Number(item.balance) || 0;
+    const idx = friendIndex(key);
+
+    $("fb-avatar").className = `avatar av-${idx}`;
+    $("fb-avatar").textContent = (item.label || "?")[0].toUpperCase();
+    $("fb-name").textContent = item.label;
+    const balEl = $("fb-bal");
+    balEl.textContent = formatRs(bal);
+    balEl.className = `fb-balance${bal < 0 ? " neg" : ""}`;
+
+    // Store filtered logs for Copy button
+    banner._copyData = { item, bal, logs: filteredLogs.slice(0, 5) };
+    banner.classList.remove("hidden");
+  }
+
+  function formatGroupDate(dateStr) {
+    if (!dateStr) return "Earlier";
+    const today = new Date();
+    const fmt = (d) =>
+      d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+    const yest = new Date(today);
+    yest.setDate(today.getDate() - 1);
+    if (dateStr === fmt(today)) return "Today";
+    if (dateStr === fmt(yest)) return "Yesterday";
+    return dateStr;
   }
 
   function renderHistory() {
@@ -200,6 +303,8 @@
       return true;
     });
 
+    renderFriendBanner(filtered);
+
     const undoBanner = $("undo-banner");
     if (state.pin && state.lastAddedRow && state.logs[0] && state.logs[0].rowIndex === state.lastAddedRow) {
       undoBanner.classList.remove("hidden");
@@ -213,32 +318,69 @@
       return;
     }
 
-    list.innerHTML = "";
+    // Group entries by date
+    const groups = [];
+    const groupMap = new Map();
     filtered.forEach((log) => {
-      const card = document.createElement("div");
-      card.className = "log-card";
-
-      const tags = [];
-      if (log.me) {
-        tags.push(`<span class="log-tag me">Me ${formatRs(log.me)}</span>`);
+      const label = formatGroupDate(log.date);
+      if (!groupMap.has(label)) {
+        const g = { label, items: [], total: 0 };
+        groupMap.set(label, g);
+        groups.push(g);
       }
-      CFG.FRIENDS.forEach((f) => {
-        const v = Number(log.amounts && log.amounts[f.key]) || 0;
-        if (v !== 0) {
-          const cls = v > 0 ? "pos" : "neg";
-          const sign = v > 0 ? "+" : "";
-          tags.push(`<span class="log-tag ${cls}">${f.label} ${sign}${v}</span>`);
-        }
-      });
+      const g = groupMap.get(label);
+      g.items.push(log);
 
-      card.innerHTML = `
-        <div class="log-head">
-          <span class="log-remark">${escapeHtml(log.remarks || "Expense")}</span>
-          <span class="log-date">${escapeHtml(log.date || `Row ${log.rowIndex}`)}</span>
-        </div>
-        <div class="log-tags">${tags.join("")}</div>
+      if (state.historyFilter !== "all") {
+        g.total += Number(log.amounts && log.amounts[state.historyFilter]) || 0;
+      } else {
+        const rowSum = Object.values(log.amounts || {}).reduce(
+          (s, v) => s + (Number(v) || 0),
+          0
+        );
+        g.total += rowSum;
+      }
+    });
+
+    list.innerHTML = "";
+    groups.forEach((group) => {
+      const header = document.createElement("div");
+      header.className = "date-group-header";
+      const totalStr =
+        group.total !== 0
+          ? `${group.total > 0 ? "+" : ""}${formatRs(group.total)}`
+          : "";
+      header.innerHTML = `
+        <span class="date-group-label">${escapeHtml(group.label)}</span>
+        <span class="date-group-total">${totalStr}</span>
       `;
-      list.appendChild(card);
+      list.appendChild(header);
+
+      group.items.forEach((log) => {
+        const card = document.createElement("div");
+        card.className = "log-card";
+
+        const tags = [];
+        if (log.me && state.historyFilter === "all") {
+          tags.push(`<span class="log-tag me">Me ${formatRs(log.me)}</span>`);
+        }
+        CFG.FRIENDS.forEach((f) => {
+          const v = Number(log.amounts && log.amounts[f.key]) || 0;
+          if (v !== 0) {
+            const cls = v > 0 ? "pos" : "neg";
+            const sign = v > 0 ? "+" : "";
+            tags.push(`<span class="log-tag ${cls}">${f.label} ${sign}${v}</span>`);
+          }
+        });
+
+        card.innerHTML = `
+          <div class="log-head">
+            <span class="log-remark">${escapeHtml(log.remarks || "Expense")}</span>
+          </div>
+          <div class="log-tags">${tags.join("")}</div>
+        `;
+        list.appendChild(card);
+      });
     });
   }
 
@@ -265,6 +407,92 @@
     updatePreview();
   }
 
+  function selectPaymentFriend(key) {
+    state.paymentFriend = key;
+    const payChips = $("payment-chips");
+    payChips.querySelectorAll(".chip").forEach((c) => {
+      c.classList.toggle("active", c.dataset.friend === key);
+    });
+    updatePaymentHint();
+  }
+
+  function applyQuickType() {
+    const input = $("quick-type-input");
+    const parsed = parseQuickEntry(input.value, CFG.FRIENDS);
+    if (!parsed) {
+      showToast('Try "momo 560 all" or "k 55 h 65 khaja"', "err");
+      return;
+    }
+    haptic(12);
+    clearForm();
+
+    if (parsed.mode === "payment") {
+      setAddMode("payment");
+      selectPaymentFriend(parsed.friendKey);
+      $("payment-amount").value = parsed.amount;
+      if (parsed.remarks) $("entry-remarks").value = parsed.remarks;
+    } else if (parsed.mode === "split") {
+      setAddMode("split");
+      state.splitInputMode = parsed.inputMode;
+      document.querySelectorAll(".mini-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.splitType === parsed.inputMode);
+      });
+      $("split-amount").value = parsed.amount;
+      state.splitIncludeMe = parsed.includeMe;
+      state.splitSelected = new Set(parsed.participants);
+      state.splitPaidBy = parsed.paidBy;
+      syncSplitChipUI();
+      if (parsed.remarks) $("entry-remarks").value = parsed.remarks;
+    } else {
+      setAddMode("custom");
+      Object.entries(parsed.amounts || {}).forEach(([k, v]) => {
+        const el = $(`amt-${k}`);
+        if (el) el.value = v;
+      });
+      if (parsed.me) $("custom-me").value = parsed.me;
+      if (parsed.remarks) $("entry-remarks").value = parsed.remarks;
+    }
+
+    input.value = "";
+    updatePaymentHint();
+    updatePreview();
+    showToast("Filled — review & tap Save");
+  }
+
+  function syncSplitChipUI() {
+    const splitChips = $("split-chips");
+    splitChips.querySelectorAll(".chip").forEach((c) => {
+      const k = c.dataset.participant;
+      if (k === "me") c.classList.toggle("active", state.splitIncludeMe);
+      else c.classList.toggle("active", state.splitSelected.has(k));
+    });
+    const payerChips = $("payer-chips");
+    payerChips.querySelectorAll(".chip").forEach((c) => {
+      c.classList.toggle("active", c.dataset.payer === state.splitPaidBy);
+    });
+  }
+
+  function handleRepeatLast() {
+    const lastExpense = state.logs.find((l) => {
+      const vals = Object.values(l.amounts || {});
+      return vals.some((v) => Number(v) > 0);
+    });
+    if (!lastExpense) {
+      showToast("No recent expense to repeat", "err");
+      return;
+    }
+    haptic(10);
+    clearForm();
+    CFG.FRIENDS.forEach((f) => {
+      const v = Number(lastExpense.amounts && lastExpense.amounts[f.key]) || 0;
+      if (v !== 0) $(`amt-${f.key}`).value = v;
+    });
+    if (lastExpense.me) $("custom-me").value = lastExpense.me;
+    if (lastExpense.remarks) $("entry-remarks").value = lastExpense.remarks;
+    updatePreview();
+    showToast(`Repeated: ${lastExpense.remarks || "last entry"}`);
+  }
+
   function initAddForm() {
     const customWrap = $("custom-inputs");
     customWrap.innerHTML = "";
@@ -278,8 +506,8 @@
         </div>
         <div class="amt-wrap">
           <input id="amt-${f.key}" data-friend="${f.key}" type="number" inputmode="decimal" step="any" placeholder="0" class="amt-input" />
+          <button type="button" class="quick-add" data-add="20" data-target="amt-${f.key}">+20</button>
           <button type="button" class="quick-add" data-add="50" data-target="amt-${f.key}">+50</button>
-          <button type="button" class="quick-add" data-add="100" data-target="amt-${f.key}">+100</button>
         </div>
       `;
       customWrap.appendChild(row);
@@ -288,6 +516,7 @@
     customWrap.addEventListener("click", (e) => {
       const btn = e.target.closest(".quick-add");
       if (!btn) return;
+      haptic(8);
       const input = $(btn.dataset.target);
       const cur = Number(input.value) || 0;
       input.value = cur + Number(btn.dataset.add);
@@ -297,14 +526,30 @@
     customWrap.addEventListener("input", updatePreview);
     $("custom-me").addEventListener("input", updatePreview);
 
+    $("btn-repeat-last").addEventListener("click", handleRepeatLast);
+    $("btn-clear-custom").addEventListener("click", () => {
+      haptic(8);
+      clearForm();
+    });
+
+    $("btn-quick-fill").addEventListener("click", applyQuickType);
+    $("quick-type-input").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        applyQuickType();
+      }
+    });
+
     // Split chips
     const splitChips = $("split-chips");
     splitChips.innerHTML = "";
     const meChip = document.createElement("button");
     meChip.type = "button";
     meChip.className = "chip";
+    meChip.dataset.participant = "me";
     meChip.textContent = "Me";
     meChip.addEventListener("click", () => {
+      haptic(8);
       state.splitIncludeMe = !state.splitIncludeMe;
       meChip.classList.toggle("active", state.splitIncludeMe);
       updatePreview();
@@ -315,8 +560,10 @@
       const chip = document.createElement("button");
       chip.type = "button";
       chip.className = "chip active";
+      chip.dataset.participant = f.key;
       chip.textContent = f.label;
       chip.addEventListener("click", () => {
+        haptic(8);
         if (state.splitSelected.has(f.key)) {
           state.splitSelected.delete(f.key);
           chip.classList.remove("active");
@@ -336,8 +583,10 @@
       const chip = document.createElement("button");
       chip.type = "button";
       chip.className = `chip ${p.key === "me" ? "active" : ""}`;
+      chip.dataset.payer = p.key;
       chip.textContent = p.label;
       chip.addEventListener("click", () => {
+        haptic(8);
         state.splitPaidBy = p.key;
         payerChips.querySelectorAll(".chip").forEach((c) => c.classList.remove("active"));
         chip.classList.add("active");
@@ -353,43 +602,40 @@
       const chip = document.createElement("button");
       chip.type = "button";
       chip.className = `chip ${idx === 0 ? "active" : ""}`;
+      chip.dataset.friend = f.key;
       chip.textContent = f.label;
       chip.addEventListener("click", () => {
-        state.paymentFriend = f.key;
-        payChips.querySelectorAll(".chip").forEach((c) => c.classList.remove("active"));
-        chip.classList.add("active");
-        updatePaymentHint();
+        haptic(8);
+        selectPaymentFriend(f.key);
         updatePreview();
       });
       payChips.appendChild(chip);
     });
 
-    // Remark presets
-    const presetWrap = $("remark-presets");
-    presetWrap.innerHTML = "";
-    CFG.REMARK_PRESETS.forEach((word) => {
-      const pill = document.createElement("button");
-      pill.type = "button";
-      pill.className = "preset-pill";
-      pill.textContent = word;
-      pill.addEventListener("click", () => {
-        $("entry-remarks").value = word;
-        updatePreview();
-      });
-      presetWrap.appendChild(pill);
-    });
+    renderDynamicPresets();
 
     document.querySelectorAll(".seg-btn").forEach((btn) => {
-      btn.addEventListener("click", () => setAddMode(btn.dataset.mode));
+      btn.addEventListener("click", () => {
+        haptic(8);
+        setAddMode(btn.dataset.mode);
+      });
     });
 
     document.querySelectorAll(".mini-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
+        haptic(8);
         state.splitInputMode = btn.dataset.splitType;
         document.querySelectorAll(".mini-btn").forEach((b) => b.classList.remove("active"));
         btn.classList.add("active");
         updatePreview();
       });
+    });
+
+    $("btn-whole-rupees").addEventListener("click", () => {
+      haptic(8);
+      state.splitWholeRupees = !state.splitWholeRupees;
+      $("btn-whole-rupees").classList.toggle("active", state.splitWholeRupees);
+      updatePreview();
     });
 
     $("split-amount").addEventListener("input", updatePreview);
@@ -400,6 +646,7 @@
     $("entry-remarks").addEventListener("input", updatePreview);
 
     $("btn-full-balance").addEventListener("click", () => {
+      haptic(10);
       const item = state.balances.find((b) => b.key === state.paymentFriend);
       if (item && item.balance > 0) {
         $("payment-amount").value = item.balance;
@@ -448,6 +695,7 @@
         participants: Array.from(state.splitSelected),
         includeMe: state.splitIncludeMe,
         paidBy: state.splitPaidBy,
+        wholeRupees: state.splitWholeRupees,
       });
       return { me: calc.me, amounts: calc.amounts, remarks, share: calc.share };
     }
@@ -464,6 +712,14 @@
   function updatePreview() {
     const preview = $("entry-preview");
     const p = buildPayloadFromForm();
+
+    // Update Custom mode live total
+    let customSum = Number($("custom-me").value) || 0;
+    CFG.FRIENDS.forEach((f) => {
+      customSum += Number($(`amt-${f.key}`).value) || 0;
+    });
+    $("custom-total").textContent = `Total: ${formatRs(customSum)}`;
+
     const parts = [];
     if (p.me) parts.push(`Me ${p.me}`);
     Object.entries(p.amounts || {}).forEach(([k, v]) => {
@@ -500,6 +756,7 @@
       return;
     }
 
+    haptic(14);
     state.submitting = true;
     const btn = $("btn-submit");
     btn.disabled = true;
@@ -517,6 +774,7 @@
       applyState(res);
       localStorage.setItem(LS_CACHE, JSON.stringify(res));
       clearForm();
+      haptic([12, 30, 12]);
       showToast("Saved to Google Sheets");
       switchTab("balances");
     } catch (err) {
@@ -556,6 +814,7 @@
       localStorage.setItem(LS_PIN, pin);
       $("pin-input").value = "";
       updateAdminUI();
+      haptic(15);
       showToast("Admin unlocked");
     } catch (err) {
       errEl.textContent = err.message || "Incorrect PIN";
@@ -568,6 +827,7 @@
 
   async function handleUndo() {
     if (!state.lastAddedRow || !state.pin) return;
+    haptic(12);
     $("btn-undo").disabled = true;
     try {
       const res = await apiPost({
@@ -613,20 +873,65 @@
     updateAdminUI();
 
     document.querySelectorAll(".nav-btn").forEach((btn) => {
-      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+      btn.addEventListener("click", () => {
+        haptic(6);
+        switchTab(btn.dataset.tab);
+      });
     });
 
     $("btn-hero-add").addEventListener("click", () => {
+      haptic(8);
       setAddMode("custom");
       switchTab("add");
     });
     $("btn-hero-pay").addEventListener("click", () => {
+      haptic(8);
       setAddMode("payment");
       switchTab("add");
     });
 
+    // Friend banner Copy & Settle actions
+    $("btn-fb-copy").addEventListener("click", async () => {
+      const data = $("friend-banner")._copyData;
+      if (!data) return;
+      haptic(10);
+      const lines = [
+        `${data.item.label} — Lunch Balance: ${formatRs(data.bal)}`,
+      ];
+      if (data.logs.length) {
+        lines.push("Recent:");
+        data.logs.forEach((l) => {
+          const v = Number(l.amounts && l.amounts[data.item.key]) || 0;
+          const sign = v > 0 ? "+" : "";
+          lines.push(`• ${l.remarks || "Expense"}: ${sign}${v}`);
+        });
+      }
+      const text = lines.join("\n");
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast("Summary copied");
+      } catch (_) {
+        showToast("Copy unavailable", "err");
+      }
+    });
+
+    $("btn-fb-settle").addEventListener("click", () => {
+      const data = $("friend-banner")._copyData;
+      if (!data) return;
+      haptic(10);
+      setAddMode("payment");
+      selectPaymentFriend(data.item.key);
+      if (data.bal > 0) $("payment-amount").value = data.bal;
+      updatePaymentHint();
+      updatePreview();
+      switchTab("add");
+    });
+
     $("btn-theme").addEventListener("click", toggleTheme);
-    $("btn-refresh").addEventListener("click", apiGet);
+    $("btn-refresh").addEventListener("click", () => {
+      haptic(8);
+      apiGet();
+    });
     $("btn-unlock").addEventListener("click", handleUnlock);
     $("pin-input").addEventListener("keydown", (e) => {
       if (e.key === "Enter") handleUnlock();
@@ -638,7 +943,7 @@
       renderHistory();
     });
 
-    // Settings modal
+    // Settings modal + Font Family picker
     const applyFont = (font) => {
       document.documentElement.setAttribute("data-font", font);
       localStorage.setItem(LS_FONT, font);
@@ -650,12 +955,14 @@
     document.querySelectorAll(".font-opt").forEach((b) => {
       b.classList.toggle("active", b.dataset.font === initialFont);
       b.addEventListener("click", () => {
+        haptic(8);
         applyFont(b.dataset.font);
         showToast(`Font: ${b.textContent}`);
       });
     });
 
     $("btn-settings").addEventListener("click", () => {
+      haptic(8);
       $("api-url-input").value = state.apiUrl;
       $("settings-modal").classList.remove("hidden");
     });
