@@ -309,11 +309,15 @@
         const v = Number(log.amount) || 0;
         const cls = v > 0 ? "pos" : "neg";
         const sign = v > 0 ? "+" : "";
+        const dateMeta = log.date
+          ? `${log.date}${log.day ? ` · ${log.day.slice(0, 3)}` : ""}`
+          : "Date not recorded";
         const card = document.createElement("div");
         card.className = "user-log-card";
         card.innerHTML = `
           <div>
             <div class="log-remark">${escapeHtml(log.remarks || (v < 0 ? "Payment" : "Expense"))}</div>
+            <div class="log-subdate">${escapeHtml(dateMeta)}</div>
           </div>
           <div class="user-log-amount ${cls}">${sign}${formatRs(v)}</div>
         `;
@@ -542,9 +546,13 @@
           }
         });
 
+        const dateLabel = log.date
+          ? `${log.date}${log.day ? ` · ${log.day.slice(0, 3)}` : ""}`
+          : "";
         card.innerHTML = `
           <div class="log-head">
             <span class="log-remark">${escapeHtml(log.remarks || "Expense")}</span>
+            ${dateLabel ? `<span class="log-date">${escapeHtml(dateLabel)}</span>` : ""}
           </div>
           <div class="log-tags">${tags.join("")}</div>
         `;
