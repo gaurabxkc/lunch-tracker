@@ -1433,6 +1433,7 @@
     const closeUpdate = () => $("update-modal").classList.add("hidden");
     $("btn-update-app").addEventListener("click", () => {
       haptic(8);
+      closeSettings();
       $("update-modal").classList.remove("hidden");
     });
     $("btn-close-update").addEventListener("click", closeUpdate);
