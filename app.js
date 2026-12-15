@@ -5,6 +5,9 @@
   const LS_API_URL = "lunch_api_url";
   const LS_PIN = "lunch_admin_pin";
   const LS_CACHE = "lunch_state_cache";
+  const LS_THEME = "khata_theme";
+
+  const FRIEND_COLOR_VARS = ["var(--f0)", "var(--f1)", "var(--f2)", "var(--f3)", "var(--f4)"];
 
   const state = {
     apiUrl: localStorage.getItem(LS_API_URL) || CFG.API_URL || "",
@@ -32,7 +35,12 @@
     el.textContent = msg;
     el.className = `toast ${type}`;
     clearTimeout(showToast._t);
-    showToast._t = setTimeout(() => el.classList.add("hidden"), 2800);
+    showToast._t = setTimeout(() => el.classList.add("hidden"), 2600);
+  }
+
+  function friendIndex(key) {
+    const idx = CFG.FRIENDS.findIndex((x) => x.key === key);
+    return idx >= 0 ? idx % 5 : 0;
   }
 
   function friendLabel(key) {
@@ -40,13 +48,38 @@
     return f ? f.label : key;
   }
 
+  function setSyncUI(statusText, mode = "ok") {
+    $("sync-status").textContent = statusText;
+    const dot = $("sync-dot");
+    dot.className = "sync-dot" + (mode === "syncing" ? " syncing" : mode === "error" ? " error" : "");
+  }
+
+  // ==================== THEME ====================
+  function applyTheme(theme) {
+    const isDark = theme === "dark";
+    if (isDark) {
+      document.documentElement.setAttribute("data-theme", "dark");
+    } else {
+      document.documentElement.removeAttribute("data-theme");
+    }
+    const meta = $("meta-theme-color");
+    if (meta) meta.setAttribute("content", isDark ? "#141210" : "#F5F1E8");
+  }
+
+  function toggleTheme() {
+    const currentDark = document.documentElement.getAttribute("data-theme") === "dark";
+    const next = currentDark ? "light" : "dark";
+    localStorage.setItem(LS_THEME, next);
+    applyTheme(next);
+  }
+
   // ==================== API ====================
   async function apiGet() {
     if (!state.apiUrl) {
-      $("sync-status").textContent = "Set Apps Script URL in ⚙ Settings";
+      setSyncUI("Set API URL in Settings", "error");
       return;
     }
-    $("sync-status").textContent = "Syncing...";
+    setSyncUI("Syncing...", "syncing");
     try {
       const res = await fetch(`${state.apiUrl}?action=state&limit=60`, {
         method: "GET",
@@ -56,7 +89,7 @@
       applyState(data);
       localStorage.setItem(LS_CACHE, JSON.stringify(data));
     } catch (err) {
-      $("sync-status").textContent = "Offline / sync error";
+      setSyncUI("Offline", "error");
       showToast(err.message || "Sync failed", "err");
     }
   }
@@ -65,7 +98,6 @@
     if (!state.apiUrl) {
       throw new Error("Apps Script URL is not configured");
     }
-    // text/plain avoids CORS preflight on Google Apps Script Web Apps
     const res = await fetch(state.apiUrl, {
       method: "POST",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
@@ -85,7 +117,7 @@
       hour: "2-digit",
       minute: "2-digit",
     });
-    $("sync-status").textContent = `Synced ${t}`;
+    setSyncUI(`Synced ${t}`, "ok");
 
     renderBalances();
     renderHistory();
@@ -106,30 +138,54 @@
 
     const total = items.reduce((s, x) => s + (Number(x.balance) || 0), 0);
     $("total-owed").textContent = formatRs(total);
+    $("friends-count").textContent = `${items.length} accounts`;
+
+    // Proportional bar across positive balances
+    const bar = $("share-bar");
+    const posTotal = items.reduce((s, x) => s + Math.max(0, Number(x.balance) || 0), 0);
+    bar.innerHTML = "";
+    if (posTotal > 0) {
+      items.forEach((item) => {
+        const b = Math.max(0, Number(item.balance) || 0);
+        if (b <= 0) return;
+        const seg = document.createElement("div");
+        seg.className = "share-seg";
+        seg.style.width = `${(b / posTotal) * 100}%`;
+        seg.style.background = FRIEND_COLOR_VARS[friendIndex(item.key)];
+        seg.title = `${item.label}: ${formatRs(b)}`;
+        bar.appendChild(seg);
+      });
+    }
 
     list.innerHTML = "";
     items.forEach((item) => {
       const bal = Number(item.balance) || 0;
       const cls = bal > 0 ? "pos" : bal < 0 ? "neg" : "zero";
-      const card = document.createElement("div");
-      card.className = "balance-card";
-      card.innerHTML = `
+      const idx = friendIndex(item.key);
+      const row = document.createElement("div");
+      row.className = "balance-row";
+      row.innerHTML = `
         <div class="friend-meta">
-          <div class="avatar">${(item.label || "?")[0].toUpperCase()}</div>
+          <div class="monogram t-${idx}">${(item.label || "?")[0]}</div>
           <div>
-            <div class="friend-name">${item.label}</div>
-            <div class="friend-sub">${item.fullName || ""}</div>
+            <div class="friend-name">${escapeHtml(item.label)}</div>
+            <div class="friend-sub">${escapeHtml(item.fullName || "")}</div>
           </div>
         </div>
-        <div class="balance-val ${cls}">${formatRs(bal)}</div>
+        <div class="balance-right">
+          <div class="balance-val ${cls}">${formatRs(bal)}</div>
+          <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="9 18 15 12 9 6"/>
+          </svg>
+        </div>
       `;
-      card.addEventListener("click", () => {
+      row.addEventListener("click", () => {
         state.historyFilter = item.key;
         renderHistoryFilterChips();
         renderHistory();
         switchTab("history");
       });
-      list.appendChild(card);
+      list.appendChild(row);
     });
   }
 
@@ -167,17 +223,16 @@
       return true;
     });
 
-    // Undo banner
     const undoBanner = $("undo-banner");
     if (state.pin && state.lastAddedRow && state.logs[0] && state.logs[0].rowIndex === state.lastAddedRow) {
       undoBanner.classList.remove("hidden");
-      $("undo-text").textContent = `Saved: ${state.logs[0].remarks || "Entry"} (row ${state.lastAddedRow})`;
+      $("undo-text").textContent = `Recorded: ${state.logs[0].remarks || "Entry"}`;
     } else {
       undoBanner.classList.add("hidden");
     }
 
     if (!filtered.length) {
-      list.innerHTML = `<div class="card muted" style="text-align:center;">No entries found</div>`;
+      list.innerHTML = `<div class="sheet-card muted" style="text-align:center;padding:24px;">No matching entries</div>`;
       return;
     }
 
@@ -222,16 +277,18 @@
 
   // ==================== ADD FORM SETUP ====================
   function initAddForm() {
-    // Custom inputs
     const customWrap = $("custom-inputs");
     customWrap.innerHTML = "";
-    CFG.FRIENDS.forEach((f) => {
+    CFG.FRIENDS.forEach((f, idx) => {
       const row = document.createElement("div");
       row.className = "friend-input-row";
       row.innerHTML = `
-        <label for="amt-${f.key}">${f.label}</label>
+        <div class="friend-label-col">
+          <span class="mini-dot" style="background:${FRIEND_COLOR_VARS[idx % 5]}"></span>
+          <label for="amt-${f.key}">${f.label}</label>
+        </div>
         <div class="amt-wrap">
-          <input id="amt-${f.key}" data-friend="${f.key}" type="number" inputmode="decimal" step="any" placeholder="0" class="amt-input" />
+          <input id="amt-${f.key}" data-friend="${f.key}" type="number" inputmode="decimal" step="any" placeholder="0" class="amt-input mono-input" />
           <button type="button" class="quick-add" data-add="50" data-target="amt-${f.key}">+50</button>
           <button type="button" class="quick-add" data-add="100" data-target="amt-${f.key}">+100</button>
         </div>
@@ -291,7 +348,6 @@
       chip.type = "button";
       chip.className = `chip ${p.key === "me" ? "active" : ""}`;
       chip.textContent = p.label;
-      chip.dataset.payer = p.key;
       chip.addEventListener("click", () => {
         state.splitPaidBy = p.key;
         payerChips.querySelectorAll(".chip").forEach((c) => c.classList.remove("active"));
@@ -342,6 +398,7 @@
         btn.classList.add("active");
         document.querySelectorAll(".mode-panel").forEach((p) => p.classList.remove("active"));
         $(`mode-${state.addMode}`).classList.add("active");
+        updatePaymentHint();
         updatePreview();
       });
     });
@@ -353,22 +410,26 @@
         document.querySelectorAll(".mini-btn").forEach((b) => b.classList.remove("active"));
         btn.classList.add("active");
         $("split-amount").placeholder =
-          state.splitInputMode === "total" ? "e.g. 560" : "e.g. 140";
+          state.splitInputMode === "total" ? "560" : "140";
         updatePreview();
       });
     });
 
     $("split-amount").addEventListener("input", updatePreview);
-    $("payment-amount").addEventListener("input", updatePreview);
+    $("payment-amount").addEventListener("input", () => {
+      updatePaymentHint();
+      updatePreview();
+    });
     $("entry-remarks").addEventListener("input", updatePreview);
 
     $("btn-full-balance").addEventListener("click", () => {
       const item = state.balances.find((b) => b.key === state.paymentFriend);
       if (item && item.balance > 0) {
         $("payment-amount").value = item.balance;
+        updatePaymentHint();
         updatePreview();
       } else {
-        showToast("Balance is already 0 or negative", "err");
+        showToast("Balance is already settled", "err");
       }
     });
 
@@ -377,8 +438,15 @@
 
   function updatePaymentHint() {
     const item = state.balances.find((b) => b.key === state.paymentFriend);
-    const bal = item ? Number(item.balance) || 0 : 0;
-    $("payment-current-bal").textContent = `${friendLabel(state.paymentFriend)}'s current balance: ${formatRs(bal)}`;
+    const cur = item ? Number(item.balance) || 0 : 0;
+    const payAmt = Math.abs(Number($("payment-amount").value) || 0);
+    const label = friendLabel(state.paymentFriend);
+    if (payAmt > 0) {
+      const next = Math.round((cur - payAmt) * 100) / 100;
+      $("payment-current-bal").textContent = `${label}: ${formatRs(cur)}  →  ${formatRs(next)}`;
+    } else {
+      $("payment-current-bal").textContent = `${label}'s current balance: ${formatRs(cur)}`;
+    }
   }
 
   function buildPayloadFromForm() {
@@ -407,7 +475,6 @@
       return { me: calc.me, amounts: calc.amounts, remarks, share: calc.share };
     }
 
-    // payment
     const amt = Number($("payment-amount").value) || 0;
     return calcPayment({
       friendKey: state.paymentFriend,
@@ -421,17 +488,17 @@
     const preview = $("entry-preview");
     const p = buildPayloadFromForm();
     const parts = [];
-    if (p.me) parts.push(`Me: ${p.me}`);
+    if (p.me) parts.push(`Me ${p.me}`);
     Object.entries(p.amounts || {}).forEach(([k, v]) => {
-      parts.push(`${friendLabel(k)}: ${v > 0 ? "+" : ""}${v}`);
+      parts.push(`${friendLabel(k)} ${v > 0 ? "+" : ""}${v}`);
     });
 
     if (!parts.length) {
       preview.classList.add("hidden");
       return;
     }
-    const label = p.remarks ? ` (${p.remarks})` : "";
-    preview.textContent = `Will log: ${parts.join(" · ")}${label}`;
+    const note = p.remarks ? ` · "${p.remarks}"` : "";
+    preview.textContent = `Slip: ${parts.join(" / ")}${note}`;
     preview.classList.remove("hidden");
   }
 
@@ -443,6 +510,7 @@
     $("split-amount").value = "";
     $("payment-amount").value = "";
     $("entry-remarks").value = "";
+    updatePaymentHint();
     updatePreview();
   }
 
@@ -459,7 +527,7 @@
     state.submitting = true;
     const btn = $("btn-submit");
     btn.disabled = true;
-    btn.textContent = "Saving...";
+    btn.textContent = "Recording...";
 
     try {
       const res = await apiPost({
@@ -473,14 +541,14 @@
       applyState(res);
       localStorage.setItem(LS_CACHE, JSON.stringify(res));
       clearForm();
-      showToast("Saved to Google Sheets ✓");
+      showToast("Recorded to sheet");
       switchTab("balances");
     } catch (err) {
       showToast(err.message || "Failed to save", "err");
     } finally {
       state.submitting = false;
       btn.disabled = false;
-      btn.textContent = "Save to Google Sheets";
+      btn.textContent = "Record Entry";
     }
   }
 
@@ -505,14 +573,14 @@
       return;
     }
     $("btn-unlock").disabled = true;
-    $("btn-unlock").textContent = "Checking...";
+    $("btn-unlock").textContent = "Verifying...";
     try {
       await apiPost({ action: "verify_pin", pin });
       state.pin = pin;
       localStorage.setItem(LS_PIN, pin);
       $("pin-input").value = "";
       updateAdminUI();
-      showToast("Admin unlocked ✓");
+      showToast("Admin unlocked");
     } catch (err) {
       errEl.textContent = err.message || "Incorrect PIN";
       errEl.classList.remove("hidden");
@@ -534,7 +602,7 @@
       state.lastAddedRow = null;
       applyState(res);
       localStorage.setItem(LS_CACHE, JSON.stringify(res));
-      showToast("Entry undone");
+      showToast("Entry removed");
     } catch (err) {
       showToast(err.message || "Could not undo", "err");
     } finally {
@@ -547,13 +615,26 @@
     state.activeTab = tab;
     document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
     $(`tab-${tab}`).classList.add("active");
-    document.querySelectorAll(".nav-btn").forEach((b) => {
+    document.querySelectorAll(".dock-btn").forEach((b) => {
       b.classList.toggle("active", b.dataset.tab === tab);
     });
   }
 
   function init() {
-    // Load cached state for instant startup
+    // Slip header date
+    $("slip-date").textContent = new Date().toLocaleDateString("en-GB", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    });
+
+    // Listen to OS theme changes if user hasn't manually overridden
+    window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", (e) => {
+      if (!localStorage.getItem(LS_THEME)) {
+        applyTheme(e.matches ? "dark" : "light");
+      }
+    });
+
     try {
       const cached = JSON.parse(localStorage.getItem(LS_CACHE) || "null");
       if (cached && cached.balances) applyState(cached);
@@ -563,10 +644,11 @@
     renderHistoryFilterChips();
     updateAdminUI();
 
-    document.querySelectorAll(".nav-btn").forEach((btn) => {
+    document.querySelectorAll(".dock-btn").forEach((btn) => {
       btn.addEventListener("click", () => switchTab(btn.dataset.tab));
     });
 
+    $("btn-theme").addEventListener("click", toggleTheme);
     $("btn-refresh").addEventListener("click", apiGet);
     $("btn-unlock").addEventListener("click", handleUnlock);
     $("pin-input").addEventListener("keydown", (e) => {
@@ -593,7 +675,7 @@
       state.apiUrl = url;
       localStorage.setItem(LS_API_URL, url);
       closeSettings();
-      showToast("API URL saved");
+      showToast("Endpoint saved");
       apiGet();
     });
 
@@ -602,10 +684,9 @@
       localStorage.removeItem(LS_PIN);
       updateAdminUI();
       closeSettings();
-      showToast("Locked to read-only mode");
+      showToast("Locked to read-only");
     });
 
-    // Register Service Worker for PWA install
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("./sw.js").catch(() => {});
     }
