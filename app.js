@@ -231,6 +231,29 @@
     return `${sign}रु ${wholeStr}<span class="amt-dec">${decStr}</span>`;
   }
 
+  function animateHeroAmount(el, targetValue, showPlus = false) {
+    if (!el) return;
+    const prev = Number(el.dataset.val);
+    const target = Number(targetValue) || 0;
+    el.dataset.val = String(target);
+    if (!Number.isFinite(prev) || Math.abs(prev - target) < 0.01 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      el.innerHTML = formatHeroAmountHtml(target, showPlus);
+      return;
+    }
+    const start = performance.now();
+    const duration = 480;
+    const tick = (now) => {
+      const t = Math.min(1, (now - start) / duration);
+      // easeOutExpo
+      const eased = t === 1 ? 1 : 1 - Math.pow(2, -10 * t);
+      const cur = prev + (target - prev) * eased;
+      el.innerHTML = formatHeroAmountHtml(cur, showPlus);
+      if (t < 1) requestAnimationFrame(tick);
+      else el.innerHTML = formatHeroAmountHtml(target, showPlus);
+    };
+    requestAnimationFrame(tick);
+  }
+
   // ==================== THEME ====================
   function applyTheme(theme) {
     const isDark = theme === "dark";
@@ -502,7 +525,7 @@
     $("user-avatar").innerHTML = friendAvatarHtml(u.key, u.label);
     $("user-greeting").textContent = `Hi ${u.label}, your balance`;
     const balEl = $("user-balance");
-    balEl.innerHTML = formatHeroAmountHtml(myBal, true);
+    animateHeroAmount(balEl, myBal, true);
     balEl.style.color = myBal < 0 ? "#FF8080" : myBal > 0 ? "var(--accent)" : "#FFFFFF";
     $("user-fullname").textContent = u.fullName || "";
 
@@ -610,7 +633,7 @@
         }));
 
     const total = round2(items.reduce((s, x) => s + (Number(x.balance) || 0), 0));
-    $("total-owed").innerHTML = formatHeroAmountHtml(total);
+    animateHeroAmount($("total-owed"), total, false);
     $("friends-count").textContent = `${items.length} accounts`;
 
     // Glass Activity Strip: recent expense volume + overlapping friend avatar cluster
@@ -1350,6 +1373,7 @@
   }
 
   // ==================== NAVIGATION ====================
+  const TAB_INDEX = { balances: 0, add: 1, history: 2 };
   function switchTab(tab) {
     state.activeTab = tab;
     document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
@@ -1357,6 +1381,11 @@
     document.querySelectorAll(".cap-btn").forEach((b) => {
       b.classList.toggle("active", b.dataset.tab === tab);
     });
+    const idx = TAB_INDEX[tab] ?? 0;
+    const dock = $("admin-tabbar");
+    const glider = $("cap-glider");
+    if (dock) dock.setAttribute("data-active", String(idx));
+    if (glider) glider.style.transform = `translateX(${idx * 70}px)`;
   }
 
   function init() {
@@ -1382,6 +1411,14 @@
       btn.addEventListener("click", () => {
         haptic(6);
         switchTab(btn.dataset.tab);
+      });
+    });
+
+    // Playful interactive card-edge fan on tap
+    document.querySelectorAll(".card-edge-stack").forEach((stack) => {
+      stack.addEventListener("click", () => {
+        haptic(8);
+        stack.classList.toggle("fanned");
       });
     });
 
