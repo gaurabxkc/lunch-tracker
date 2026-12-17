@@ -1,5 +1,5 @@
 (function () {
-  const { calcEqualSplit, calcPayment, parseQuickEntry, formatRs } = window.LunchCalc;
+  const { calcEqualSplit, calcPayment, parseQuickEntry, formatRs, round2 } = window.LunchCalc;
   const CFG = window.LUNCH_CONFIG;
   const DB = window.LunchDB;
 
@@ -11,6 +11,14 @@
   const LS_PALETTE = "lunch_palette";
   const LS_FONT = "lunch_font";
   const SYNC_TAG = "sync-lunch-queue";
+  const LOCK_NAME = "lunch_outbox_sync";
+
+  async function withSyncLock(fn) {
+    if (navigator.locks && navigator.locks.request) {
+      return navigator.locks.request(LOCK_NAME, fn);
+    }
+    return fn();
+  }
 
   async function registerBackgroundSync() {
     try {
@@ -163,46 +171,52 @@
 
   async function flushOfflineQueue() {
     if (!state.auth || state.auth.role !== "admin" || !navigator.onLine || !DB) return false;
-    const queue = await DB.getOutbox();
-    if (!queue.length) return false;
-    if (flushOfflineQueue._busy) return false;
+    return withSyncLock(async () => {
+      const queue = await DB.getOutbox();
+      if (!queue.length) return false;
 
-    flushOfflineQueue._busy = true;
-    setSyncUI(`Syncing ${queue.length} offline...`, "syncing");
-    let syncedCount = 0;
-    let lastServerRes = null;
+      setSyncUI(`Syncing ${queue.length} pending...`, "syncing");
+      let syncedCount = 0;
+      let lastServerRes = null;
 
-    try {
-      for (const item of queue) {
-        const res = await apiPost({
-          action: "add_entry",
-          username: state.auth.username,
-          pin: state.auth.pin,
-          me: item.me,
-          amounts: item.amounts,
-          remarks: item.remarks,
-          limit: 50,
-        });
-        await DB.remove(item.clientId);
-        syncedCount++;
-        lastServerRes = res;
+      try {
+        for (const item of queue) {
+          const res = await apiPost({
+            action: "add_entry",
+            clientId: item.clientId,
+            username: state.auth.username,
+            pin: state.auth.pin,
+            me: item.me || 0,
+            amounts: item.amounts || {},
+            remarks: item.remarks || "",
+            date: item.sheetDate || "",
+            day: item.day || "",
+            limit: 50,
+          });
+          await DB.remove(item.clientId);
+          syncedCount++;
+          lastServerRes = res;
+        }
+        if (lastServerRes) {
+          state.lastAddedRow = lastServerRes.rowIndex;
+          await applyState(lastServerRes);
+          persistLocalCache();
+        }
+        if (syncedCount > 0) {
+          showToast(syncedCount === 1 ? "Synced to Google Sheets ✓" : `Synced ${syncedCount} entries ✓`);
+        }
+        return true;
+      } catch (err) {
+        if (String(err.message || "").toLowerCase().includes("invalid")) {
+          showToast("Session expired — please sign in", "err");
+          handleLogout();
+          return false;
+        }
+        await registerBackgroundSync();
+        await updateOfflineStatus();
+        return false;
       }
-      if (lastServerRes) {
-        state.lastAddedRow = lastServerRes.rowIndex;
-        applyState(lastServerRes);
-        persistLocalCache();
-      }
-      if (syncedCount > 0) {
-        showToast(`Synced ${syncedCount} offline ${syncedCount === 1 ? "entry" : "entries"} ✓`);
-      }
-      return true;
-    } catch (err) {
-      await registerBackgroundSync();
-      await updateOfflineStatus();
-      return false;
-    } finally {
-      flushOfflineQueue._busy = false;
-    }
+    });
   }
 
   // ==================== THEME ====================
@@ -228,11 +242,24 @@
   // ==================== API ====================
   async function apiPost(payload) {
     if (!state.apiUrl) throw new Error("Apps Script URL is not configured");
-    const res = await fetch(state.apiUrl, {
-      method: "POST",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify(payload),
-    });
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15000);
+    let res;
+    try {
+      res = await fetch(state.apiUrl, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        signal: controller.signal,
+        body: JSON.stringify(payload),
+      });
+    } catch (err) {
+      if (err && err.name === "AbortError") {
+        throw new Error("Request timed out");
+      }
+      throw err;
+    } finally {
+      clearTimeout(timer);
+    }
     const data = await res.json();
     if (!data.ok) throw new Error(data.error || "Request failed");
     return data;
@@ -272,18 +299,53 @@
     }
   }
 
-  function applyState(data) {
+  async function applyState(data) {
     state.user = data.user || null;
-    state.balances = data.balances || [];
-    state.logs = data.logs || [];
+    let balances = (data.balances || []).map((b) => ({
+      ...b,
+      balance: round2(b.balance),
+    }));
+    let logs = (data.logs || []).slice();
+
+    // Overlay any still-pending offline entries from IndexedDB so they never vanish on refresh
+    if (data.role === "admin" && DB) {
+      try {
+        const pending = await DB.getOutbox();
+        if (pending.length) {
+          const existingIds = new Set(logs.map((l) => l.clientId).filter(Boolean));
+          for (const item of pending) {
+            if (existingIds.has(item.clientId)) continue;
+            balances = balances.map((b) => {
+              const delta = Number(item.amounts && item.amounts[b.key]) || 0;
+              return delta !== 0 ? { ...b, balance: round2(b.balance + delta) } : b;
+            });
+            logs.unshift({
+              rowIndex: item.clientId,
+              clientId: item.clientId,
+              pending: true,
+              date: item.date || "",
+              day: item.day || "",
+              me: item.me || 0,
+              amounts: item.amounts || {},
+              remarks: item.remarks || "",
+            });
+          }
+        }
+      } catch (_) {}
+    }
+
+    state.balances = balances;
+    state.logs = logs;
     state.hasLoaded = true;
     state.updatedAt = data.updatedAt || new Date().toISOString();
 
-    const t = new Date(state.updatedAt).toLocaleTimeString([], {
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-    setSyncUI(`Updated ${t}`, "ok");
+    if (!(await updateOfflineStatus())) {
+      const t = new Date(state.updatedAt).toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+      setSyncUI(`Updated ${t}`, "ok");
+    }
 
     if (data.role === "admin") {
       renderBalances();
@@ -535,7 +597,7 @@
           balance: 0,
         }));
 
-    const total = items.reduce((s, x) => s + (Number(x.balance) || 0), 0);
+    const total = round2(items.reduce((s, x) => s + (Number(x.balance) || 0), 0));
     $("total-owed").textContent = formatRs(total);
     $("friends-count").textContent = `${items.length} people`;
 
@@ -620,12 +682,14 @@
   function formatGroupDate(dateStr) {
     if (!dateStr) return "Earlier";
     const today = new Date();
-    const fmt = (d) =>
+    const fmtShort = (d) =>
       d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+    const fmtLong = (d) =>
+      d.toLocaleDateString("en-GB", { day: "2-digit", month: "long", year: "numeric" });
     const yest = new Date(today);
     yest.setDate(today.getDate() - 1);
-    if (dateStr === fmt(today)) return "Today";
-    if (dateStr === fmt(yest)) return "Yesterday";
+    if (dateStr === fmtShort(today) || dateStr === fmtLong(today)) return "Today";
+    if (dateStr === fmtShort(yest) || dateStr === fmtLong(yest)) return "Yesterday";
     return dateStr;
   }
 
@@ -1100,107 +1164,80 @@
 
     haptic(14);
     state.submitting = true;
-
-    // Snapshot for rollback if background save fails
-    const prevBalances = state.balances.map((b) => ({ ...b }));
-    const prevLogs = state.logs.slice();
-
-    // Optimistic UI update (0ms perceived latency)
-    const now = new Date();
-    const clientId = "offline_" + Date.now();
-    const optimisticDate = now.toLocaleDateString("en-GB", {
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-    });
-    const optimisticDay = now.toLocaleDateString("en-US", { weekday: "long" });
-    const entryObj = {
-      rowIndex: clientId,
-      clientId,
-      pending: !navigator.onLine,
-      date: optimisticDate,
-      day: optimisticDay,
-      me: payload.me || 0,
-      amounts: payload.amounts || {},
-      remarks: payload.remarks || "",
-    };
-
-    // 1) Write-ahead persist to non-volatile IndexedDB BEFORE network call
-    const queueRecord = {
-      clientId,
-      me: entryObj.me,
-      amounts: entryObj.amounts,
-      remarks: entryObj.remarks,
-      date: optimisticDate,
-      day: optimisticDay,
-      createdAt: Date.now(),
-    };
-    if (DB) {
-      try {
-        await DB.enqueue(queueRecord);
-      } catch (_) {}
-    }
-
-    state.balances = state.balances.map((b) => {
-      const delta = Number(payload.amounts && payload.amounts[b.key]) || 0;
-      return delta !== 0 ? { ...b, balance: Math.round((Number(b.balance) + delta) * 100) / 100 } : b;
-    });
-    state.logs = [entryObj, ...state.logs];
-    state.lastAddedRow = clientId;
-    renderBalances();
-    renderHistory();
-    updatePaymentHint();
-    persistLocalCache();
-    clearForm();
-    switchTab("balances");
-
-    const keepQueuedOffline = async () => {
-      entryObj.pending = true;
-      renderHistory();
-      persistLocalCache();
-      await registerBackgroundSync();
-      await updateOfflineStatus();
-      showToast("Saved offline · auto-syncs in background");
-    };
-
-    if (!navigator.onLine) {
-      await keepQueuedOffline();
-      state.submitting = false;
-      return;
-    }
-
-    setSyncUI("Saving...", "syncing");
-    showToast("Saved ✓");
+    const submitBtn = $("btn-submit");
+    if (submitBtn) submitBtn.disabled = true;
 
     try {
-      const res = await apiPost({
-        action: "add_entry",
-        username: state.auth.username,
-        pin: state.auth.pin,
-        me: payload.me,
-        amounts: payload.amounts,
-        remarks: payload.remarks,
-        limit: 50,
+      const now = new Date();
+      const rand = Math.random().toString(36).slice(2, 8);
+      const clientId = `offline_${Date.now()}_${rand}`;
+      const optimisticDate = now.toLocaleDateString("en-GB", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
       });
-      if (DB) await DB.remove(clientId).catch(() => {});
-      state.lastAddedRow = res.rowIndex;
-      applyState(res);
+      const sheetDate = now.toLocaleDateString("en-GB", {
+        day: "2-digit",
+        month: "long",
+        year: "numeric",
+      });
+      const optimisticDay = now.toLocaleDateString("en-US", { weekday: "long" });
+
+      const entryObj = {
+        rowIndex: clientId,
+        clientId,
+        pending: true,
+        date: optimisticDate,
+        day: optimisticDay,
+        me: round2(payload.me || 0),
+        amounts: payload.amounts || {},
+        remarks: payload.remarks || "",
+      };
+
+      // Single write-ahead path: persist to IndexedDB first, then flush via locked queue
+      const queueRecord = {
+        clientId,
+        me: entryObj.me,
+        amounts: entryObj.amounts,
+        remarks: entryObj.remarks,
+        date: optimisticDate,
+        sheetDate,
+        day: optimisticDay,
+        createdAt: Date.now(),
+      };
+      if (DB) {
+        await DB.enqueue(queueRecord);
+      }
+
+      // Immediate 0ms optimistic UI update
+      state.balances = state.balances.map((b) => {
+        const delta = Number(entryObj.amounts[b.key]) || 0;
+        return delta !== 0 ? { ...b, balance: round2(Number(b.balance) + delta) } : b;
+      });
+      state.logs = [entryObj, ...state.logs];
+      state.lastAddedRow = clientId;
+      renderBalances();
+      renderHistory();
+      updatePaymentHint();
       persistLocalCache();
-    } catch (err) {
-      if (String(err.message || "").toLowerCase().includes("invalid")) {
-        if (DB) await DB.remove(clientId).catch(() => {});
-        state.balances = prevBalances;
-        state.logs = prevLogs;
-        renderBalances();
-        renderHistory();
-        updatePaymentHint();
-        showToast(err.message, "err");
+      clearForm();
+      switchTab("balances");
+
+      if (!navigator.onLine) {
+        await registerBackgroundSync();
+        await updateOfflineStatus();
+        showToast("Saved offline · auto-syncs in background");
       } else {
-        // Network error — already persisted in IndexedDB, register Background Sync!
-        await keepQueuedOffline();
+        setSyncUI("Saving...", "syncing");
+        showToast("Saving...");
+        // Flush through the single cross-context locked queue (prevents duplicate sends!)
+        flushOfflineQueue();
       }
     } finally {
-      state.submitting = false;
+      setTimeout(() => {
+        state.submitting = false;
+        if (submitBtn) submitBtn.disabled = false;
+      }, 450);
     }
   }
 

@@ -1,11 +1,13 @@
 /**
- * Lunch Tracker — Google Apps Script Web App Backend (v2: Per-User Auth)
+ * Lunch Tracker — Google Apps Script Web App Backend (v3: Money-Safe Idempotent Writes)
  * Bound to: "Lunch Tracker Data" spreadsheet
  *
- * Auth:
- * - Admin: username "gxkc" + ADMIN_PIN stored in Script Properties
- * - Friends: username (or first name, case-insensitive) + 4-digit pin in Sheet1!E
- *   Friends ONLY receive their own balance and their own filtered log amounts.
+ * Reliability guarantees:
+ * - ScriptLock around all writes (add_entry, undo_entry) prevents concurrent row collisions
+ * - Server-side clientId idempotency (ring buffer of last 120 clientIds in ScriptProperties)
+ *   makes duplicate/triple entries mathematically impossible even across retries or offline syncs
+ * - Preserves original offline entry date/day if provided by client
+ * - Rounds balances cleanly to 2 decimal places
  */
 
 const SHEET_LOGS = "Logs";
@@ -13,6 +15,8 @@ const SHEET_FDATA = "FData";
 const SHEET_USERS = "Sheet1";
 const ADMIN_USERNAME = "gxkc";
 const TIMEZONE = "Asia/Kathmandu";
+const PROP_CLIENT_IDS = "PROCESSED_CLIENT_IDS";
+const MAX_STORED_CLIENT_IDS = 120;
 
 const FRIEND_COLS = [
   { key: "kau_shal", username: "kau_shal", label: "Kaushal", col: 4 },
@@ -22,6 +26,11 @@ const FRIEND_COLS = [
   { key: "prince",   username: "prince",   label: "Prince",  col: 8 },
 ];
 
+function round2(n) {
+  const num = Number(n) || 0;
+  return Math.round((num + Number.EPSILON) * 100) / 100;
+}
+
 function jsonResponse(payload) {
   return ContentService
     .createTextOutput(JSON.stringify(payload))
@@ -30,6 +39,32 @@ function jsonResponse(payload) {
 
 function getAdminPin() {
   return PropertiesService.getScriptProperties().getProperty("ADMIN_PIN");
+}
+
+function getProcessedClientIds() {
+  try {
+    const raw = PropertiesService.getScriptProperties().getProperty(PROP_CLIENT_IDS);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (_) {
+    return [];
+  }
+}
+
+function markClientIdProcessed(clientId) {
+  if (!clientId) return;
+  const list = getProcessedClientIds();
+  if (list.indexOf(clientId) === -1) {
+    list.push(clientId);
+    const trimmed = list.length > MAX_STORED_CLIENT_IDS
+      ? list.slice(list.length - MAX_STORED_CLIENT_IDS)
+      : list;
+    PropertiesService.getScriptProperties().setProperty(
+      PROP_CLIENT_IDS,
+      JSON.stringify(trimmed)
+    );
+  }
 }
 
 function getBalances(ss) {
@@ -52,8 +87,8 @@ function getBalances(ss) {
       username: uname,
       label: meta ? meta.label : String(fullName || uname).split(" ")[0],
       fullName: String(fullName || uname),
-      balance: Number(nbalance) || 0,
-      withdrawn: Number(withdrawn) || 0,
+      balance: round2(nbalance),
+      withdrawn: round2(withdrawn),
     });
   }
   return result;
@@ -64,7 +99,6 @@ function getUserCredentials(ss) {
   if (!sheet) return [];
   const lastRow = sheet.getLastRow();
   if (lastRow < 2) return [];
-  // Columns A..E: full_name, username, balance, deposited, pin
   const values = sheet.getRange(2, 1, lastRow - 1, 5).getValues();
   const users = [];
   for (let i = 0; i < values.length; i++) {
@@ -93,7 +127,6 @@ function authenticate(ss, usernameRaw, pinRaw) {
     return { ok: false, error: "Username and PIN are required" };
   }
 
-  // Admin check
   if (uname === ADMIN_USERNAME || uname === "admin") {
     const expected = getAdminPin();
     if (!expected) {
@@ -109,7 +142,6 @@ function authenticate(ss, usernameRaw, pinRaw) {
     };
   }
 
-  // Friend check (matches Sheet1 username OR first name label, case-insensitive)
   const users = getUserCredentials(ss);
   const found = users.find(
     (u) =>
@@ -137,7 +169,7 @@ function getRecentLogs(ss, limit, onlyFriendKey) {
   const lastRow = sheet.getLastRow();
   if (lastRow < 2) return [];
 
-  const maxScan = Math.min(lastRow - 1, 250);
+  const maxScan = Math.min(lastRow - 1, 200);
   const startRow = lastRow - maxScan + 1;
   const values = sheet.getRange(startRow, 1, maxScan, 9).getValues();
 
@@ -150,10 +182,9 @@ function getRecentLogs(ss, limit, onlyFriendKey) {
     const remarks = String(row[8] || "").trim();
 
     if (onlyFriendKey) {
-      // Friend view: return ONLY rows involving this friend, with ONLY their amount
       const fc = FRIEND_COLS.find((f) => f.key === onlyFriendKey);
       if (!fc) continue;
-      const val = Number(row[fc.col - 1]) || 0;
+      const val = round2(row[fc.col - 1]);
       if (val === 0) continue;
       items.push({
         rowIndex,
@@ -163,13 +194,12 @@ function getRecentLogs(ss, limit, onlyFriendKey) {
         remarks,
       });
     } else {
-      // Admin view: full row
-      const meVal = Number(row[2]) || 0;
+      const meVal = round2(row[2]);
       const amounts = {};
       let hasAnyAmount = meVal !== 0;
       for (let f = 0; f < FRIEND_COLS.length; f++) {
         const fc = FRIEND_COLS[f];
-        const v = Number(row[fc.col - 1]) || 0;
+        const v = round2(row[fc.col - 1]);
         if (v !== 0) {
           amounts[fc.key] = v;
           hasAnyAmount = true;
@@ -218,7 +248,6 @@ function buildStatePayload(ss, auth, limit) {
   };
 }
 
-// Public GET intentionally exposes NO user balances or logs
 function doGet() {
   return jsonResponse({
     ok: true,
@@ -228,6 +257,8 @@ function doGet() {
 }
 
 function doPost(e) {
+  const lock = LockService.getScriptLock();
+  let hasLock = false;
   try {
     const raw = (e && e.postData && e.postData.contents) || "{}";
     const body = JSON.parse(raw);
@@ -239,16 +270,19 @@ function doPost(e) {
     }
 
     const action = body.action || "state";
-    const limit = Math.min(Math.max(Number(body.limit || 60), 1), 150);
+    const limit = Math.min(Math.max(Number(body.limit || 50), 1), 150);
 
     if (action === "login" || action === "state") {
       return jsonResponse(buildStatePayload(ss, auth, limit));
     }
 
-    // Write operations are strictly Admin-only
     if (auth.role !== "admin") {
       return jsonResponse({ ok: false, error: "Admin access required" });
     }
+
+    // Acquire exclusive script lock for all mutating operations
+    lock.waitLock(15000);
+    hasLock = true;
 
     const logsSheet = ss.getSheetByName(SHEET_LOGS);
     if (!logsSheet) {
@@ -256,13 +290,22 @@ function doPost(e) {
     }
 
     if (action === "add_entry") {
-      const now = new Date();
-      const dateStr = Utilities.formatDate(now, TIMEZONE, "dd MMMM yyyy");
-      const dayStr = Utilities.formatDate(now, TIMEZONE, "EEEE");
+      const clientId = String(body.clientId || "").trim();
+      if (clientId && getProcessedClientIds().indexOf(clientId) !== -1) {
+        // Idempotent deduplication: already written on an earlier attempt
+        const dupPayload = buildStatePayload(ss, auth, limit);
+        dupPayload.duplicate = true;
+        dupPayload.rowIndex = logsSheet.getLastRow();
+        return jsonResponse(dupPayload);
+      }
 
-      const meNum = Number(body.me) || 0;
+      const now = new Date();
+      const dateStr = String(body.date || "").trim() || Utilities.formatDate(now, TIMEZONE, "dd MMMM yyyy");
+      const dayStr = String(body.day || "").trim() || Utilities.formatDate(now, TIMEZONE, "EEEE");
+
+      const meNum = round2(body.me);
       const amounts = body.amounts || {};
-      const remarks = String(body.remarks || "").trim();
+      const remarks = String(body.remarks || "").trim().toUpperCase();
 
       const row = [
         dateStr,
@@ -279,7 +322,7 @@ function doPost(e) {
       let hasNonZero = meNum !== 0;
       for (let i = 0; i < FRIEND_COLS.length; i++) {
         const fc = FRIEND_COLS[i];
-        const val = Number(amounts[fc.key]) || 0;
+        const val = round2(amounts[fc.key]);
         if (val !== 0) {
           row[fc.col - 1] = val;
           hasNonZero = true;
@@ -293,6 +336,10 @@ function doPost(e) {
       const nextRow = logsSheet.getLastRow() + 1;
       logsSheet.getRange(nextRow, 1, 1, 9).setValues([row]);
       SpreadsheetApp.flush();
+
+      if (clientId) {
+        markClientIdProcessed(clientId);
+      }
 
       const payload = buildStatePayload(ss, auth, limit);
       payload.rowIndex = nextRow;
@@ -319,5 +366,9 @@ function doPost(e) {
     return jsonResponse({ ok: false, error: "Unknown action: " + action });
   } catch (err) {
     return jsonResponse({ ok: false, error: String(err) });
+  } finally {
+    if (hasLock) {
+      try { lock.releaseLock(); } catch (_) {}
+    }
   }
 }

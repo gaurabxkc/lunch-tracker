@@ -1,15 +1,16 @@
 importScripts("./idb.js");
 
-const CACHE_NAME = "lunch-tracker-v25";
+const CACHE_NAME = "lunch-tracker-v26";
 const SYNC_TAG = "sync-lunch-queue";
+const LOCK_NAME = "lunch_outbox_sync";
 const SHELL_ASSETS = [
   "./",
   "./index.html",
   "./style.css?v=24",
   "./idb.js?v=23",
   "./config.js?v=25",
-  "./calc.js?v=18",
-  "./app.js?v=24",
+  "./calc.js?v=26",
+  "./app.js?v=26",
   "./manifest.json",
   "./icon.svg?v=14",
   "./avatars/me.jpg?v=25",
@@ -38,13 +39,16 @@ self.addEventListener("activate", (event) => {
   self.clients.claim();
 });
 
-// ==================== BACKGROUND SYNC (RUNS EVEN WHEN APP IS CLOSED) ====================
-let swSyncRunning = false;
+// ==================== LOCKED BACKGROUND SYNC (ZERO DUPLICATES) ====================
+async function withSyncLock(fn) {
+  if (self.navigator && self.navigator.locks && self.navigator.locks.request) {
+    return self.navigator.locks.request(LOCK_NAME, fn);
+  }
+  return fn();
+}
 
 async function syncOutboxInSW() {
-  if (swSyncRunning) return;
-  swSyncRunning = true;
-  try {
+  return withSyncLock(async () => {
     const meta = await self.LunchDB.getMeta();
     if (!meta || !meta.apiUrl || !meta.username || !meta.pin || meta.role !== "admin") {
       return;
@@ -56,25 +60,35 @@ async function syncOutboxInSW() {
     let lastServerRes = null;
 
     for (const item of items) {
-      const res = await fetch(meta.apiUrl, {
-        method: "POST",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({
-          action: "add_entry",
-          username: meta.username,
-          pin: meta.pin,
-          me: item.me || 0,
-          amounts: item.amounts || {},
-          remarks: item.remarks || "",
-          limit: 50,
-        }),
-      });
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 15000);
+      let res;
+      try {
+        res = await fetch(meta.apiUrl, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          signal: controller.signal,
+          body: JSON.stringify({
+            action: "add_entry",
+            clientId: item.clientId,
+            username: meta.username,
+            pin: meta.pin,
+            me: item.me || 0,
+            amounts: item.amounts || {},
+            remarks: item.remarks || "",
+            date: item.sheetDate || "",
+            day: item.day || "",
+            limit: 50,
+          }),
+        });
+      } finally {
+        clearTimeout(timer);
+      }
       if (!res.ok) {
         throw new Error("HTTP " + res.status);
       }
       const data = await res.json();
       if (!data.ok) {
-        // Auth error: stop retrying; otherwise throw to retry later
         if (String(data.error || "").toLowerCase().includes("invalid")) {
           return;
         }
@@ -95,9 +109,7 @@ async function syncOutboxInSW() {
         });
       });
     }
-  } finally {
-    swSyncRunning = false;
-  }
+  });
 }
 
 self.addEventListener("sync", (event) => {

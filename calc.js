@@ -230,7 +230,8 @@
   }
 
   function formatRs(value) {
-    const n = Number(value) || 0;
+    let n = Number(value) || 0;
+    if (Math.abs(n) < 0.005) n = 0;
     const abs = Math.abs(n);
     const hasDecimals = Math.abs(abs - Math.round(abs)) > 0.001;
     const formatted = abs.toLocaleString("en-IN", {
