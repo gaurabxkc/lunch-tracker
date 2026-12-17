@@ -42,7 +42,7 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="style.css?v=29" />
+  <link rel="stylesheet" href="style.css?v=30" />
 </head>
 <body>
   <!-- ==================== LOGIN SCREEN ==================== -->
@@ -126,7 +126,7 @@
             <div id="user-fullname" class="stage-sub"></div>
           </div>
         </div>
-        <div id="user-balance" class="stage-amount">रु 0</div>
+        <div id="user-balance" class="stage-amount">$ 0</div>
       </div>
 
       <div class="content-sheet">
@@ -159,7 +159,7 @@
           </div>
 
           <div class="stage-label">Total balance</div>
-          <div id="total-owed" class="stage-amount">रु 0</div>
+          <div id="total-owed" class="stage-amount">$ 0</div>
 
           <div class="stage-pills">
             <button id="btn-hero-add" class="stage-pill primary">
@@ -170,15 +170,6 @@
               Add
             </button>
             <button id="btn-hero-pay" class="stage-pill glass">Payment</button>
-          </div>
-
-          <!-- Glass Activity Summary Strip (inspired by Pinterest reference) -->
-          <div class="glass-strip">
-            <div>
-              <div class="strip-label">Recent activity</div>
-              <div id="strip-recent-val" class="strip-val">5 friends</div>
-            </div>
-            <div id="strip-avatars" class="avatar-cluster"></div>
           </div>
         </div>
 
@@ -217,7 +208,7 @@
           <div id="mode-custom" class="mode-panel active">
             <div class="card list-card">
               <div class="card-toolbar">
-                <span id="custom-total" class="toolbar-total">Total: रु 0</span>
+                <span id="custom-total" class="toolbar-total">Total: $0</span>
                 <div class="toolbar-actions">
                   <button type="button" id="btn-repeat-last" class="text-btn">Repeat last</button>
                   <button type="button" id="btn-clear-custom" class="text-btn muted-btn">Clear</button>
@@ -245,10 +236,10 @@
                   <button type="button" class="mini-btn active" data-split-type="total">Total Bill</button>
                   <button type="button" class="mini-btn" data-split-type="perPerson">Per Person</button>
                 </div>
-                <button type="button" id="btn-whole-rupees" class="round-pill active" title="Round to whole rupees">Whole रु</button>
+                <button type="button" id="btn-whole-rupees" class="round-pill active" title="Round to whole numbers">Whole $</button>
               </div>
               <div class="amount-box">
-                <span class="currency-sign">रु</span>
+                <span class="currency-sign">$</span>
                 <input id="split-amount" type="number" inputmode="decimal" step="any" placeholder="0" class="big-input" />
               </div>
 
@@ -268,7 +259,7 @@
 
               <div class="payment-row">
                 <div class="amount-box compact">
-                  <span class="currency-sign">रु</span>
+                  <span class="currency-sign">$</span>
                   <input id="payment-amount" type="number" inputmode="decimal" step="any" placeholder="0" class="big-input" />
                 </div>
                 <button type="button" id="btn-full-balance" class="btn-soft">Full</button>
@@ -315,7 +306,7 @@
               <div id="fb-avatar" class="avatar av-0">K</div>
               <div>
                 <div id="fb-name" class="friend-name">Kaushal</div>
-                <div id="fb-bal" class="fb-balance">रु 0</div>
+                <div id="fb-bal" class="fb-balance">$0</div>
               </div>
             </div>
             <div class="friend-banner-actions">
@@ -476,7 +467,7 @@
 
   <script src="idb.js?v=23"></script>
   <script src="config.js?v=25"></script>
-  <script src="calc.js?v=26"></script>
-  <script src="app.js?v=29"></script>
+  <script src="calc.js?v=30"></script>
+  <script src="app.js?v=30"></script>
 </body>
 </html>

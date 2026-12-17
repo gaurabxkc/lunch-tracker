@@ -238,7 +238,7 @@
       minimumFractionDigits: hasDecimals ? 2 : 0,
       maximumFractionDigits: 2,
     });
-    return (n < 0 ? "-रु " : "रु ") + formatted;
+    return (n < 0 ? "-$ " : "$ ") + formatted;
   }
 
   return { calcEqualSplit, calcPayment, parseQuickEntry, formatRs, round2 };

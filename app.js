@@ -228,7 +228,7 @@
     const cents = Math.round((abs - whole) * 100);
     const wholeStr = whole.toLocaleString("en-IN");
     const decStr = cents > 0 ? `.${String(cents).padStart(2, "0")}` : ".00";
-    return `${sign}रु ${wholeStr}<span class="amt-dec">${decStr}</span>`;
+    return `${sign}$ ${wholeStr}<span class="amt-dec">${decStr}</span>`;
   }
 
   function animateHeroAmount(el, targetValue, showPlus = false) {
