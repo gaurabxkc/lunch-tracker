@@ -140,7 +140,7 @@ test("parseQuickEntry parses payment entry", () => {
 });
 
 test("formatRs formats positive, negative, and decimals", () => {
-  assert.equal(formatRs(1011), "रु 1,011");
-  assert.equal(formatRs(-280), "-रु 280");
-  assert.equal(formatRs(37.5), "रु 37.50");
+  assert.equal(formatRs(1011), "$ 1,011");
+  assert.equal(formatRs(-280), "-$ 280");
+  assert.equal(formatRs(37.5), "$ 37.50");
 });
