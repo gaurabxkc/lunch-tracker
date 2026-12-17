@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta id="meta-theme-color" name="theme-color" content="#F2F5F7" />
+  <meta id="meta-theme-color" name="theme-color" content="#101214" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>Lunch Tracker</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="icon.svg?v=14" type="image/svg+xml" />
@@ -19,8 +19,6 @@
       var dark = saved ? saved === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
       if (dark) {
         document.documentElement.setAttribute("data-theme", "dark");
-        var m = document.getElementById("meta-theme-color");
-        if (m) m.setAttribute("content", "#0E0F0C");
       }
       var savedPalette = localStorage.getItem("lunch_palette");
       if (savedPalette) {
@@ -44,12 +42,12 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="style.css?v=27" />
+  <link rel="stylesheet" href="style.css?v=28" />
 </head>
 <body>
   <!-- ==================== LOGIN SCREEN ==================== -->
   <section id="auth-screen" class="auth-screen hidden">
-    <div class="auth-card card padded">
+    <div class="auth-card">
       <div class="auth-badge" aria-hidden="true">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <rect x="4" y="5" width="16" height="14" rx="3"/>
@@ -61,22 +59,23 @@
       <p class="auth-sub">Sign in once with your username &amp; 4-digit PIN.</p>
 
       <form id="login-form" autocomplete="on">
-        <label class="field-label" for="login-username" style="margin-top:16px;">Username</label>
+        <label class="field-label" for="login-username" style="margin-top:18px;">Username</label>
         <input id="login-username" type="text" placeholder="e.g. kaushal, himans, biraj..." autocomplete="username" autocapitalize="none" spellcheck="false" />
 
         <label class="field-label" for="login-pin">4-digit PIN</label>
         <input id="login-pin" type="password" inputmode="numeric" maxlength="6" placeholder="••••" autocomplete="current-password" />
 
         <p id="login-error" class="error-text hidden"></p>
-        <button type="submit" id="btn-login" class="btn-primary btn-large" style="margin-top:16px;">Sign in</button>
+        <button type="submit" id="btn-login" class="btn-primary btn-large" style="margin-top:18px;">Sign in</button>
       </form>
     </div>
   </section>
 
   <!-- ==================== APP SHELL ==================== -->
   <div id="app-shell" class="hidden">
+    <!-- Top Dark Atmospheric Header -->
     <header class="topbar">
-      <div class="brand brand-row">
+      <div class="brand-row">
         <div id="topbar-avatar" class="topbar-avatar hidden"></div>
         <div>
           <h1 id="topbar-title" class="app-title">Lunch Tracker</h1>
@@ -88,7 +87,7 @@
       </div>
 
       <div class="topbar-actions">
-        <button id="btn-theme" class="icon-btn" title="Toggle theme" aria-label="Toggle theme">
+        <button id="btn-theme" class="glass-icon-btn" title="Toggle theme" aria-label="Toggle theme">
           <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="4"/>
             <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
@@ -97,13 +96,13 @@
             <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
           </svg>
         </button>
-        <button id="btn-refresh" class="icon-btn" title="Refresh data" aria-label="Refresh data">
+        <button id="btn-refresh" class="glass-icon-btn" title="Refresh data" aria-label="Refresh data">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
             <polyline points="21 3 21 9 15 9"/>
           </svg>
         </button>
-        <button id="btn-settings" class="icon-btn" title="Settings" aria-label="Settings">
+        <button id="btn-settings" class="glass-icon-btn" title="Settings" aria-label="Settings">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="3"/>
             <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
@@ -113,214 +112,247 @@
     </header>
 
     <!-- ==================== FRIEND PERSONAL VIEW ==================== -->
-    <main id="user-view" class="hidden">
-      <div class="hero-card">
-        <div class="user-hero-head">
+    <div id="user-view" class="hidden">
+      <div class="hero-stage">
+        <div class="card-edge-stack" aria-hidden="true">
+          <span class="edge-layer l1"></span>
+          <span class="edge-layer l2"></span>
+          <span class="edge-layer l3"></span>
+        </div>
+        <div class="user-hero-top">
           <div id="user-avatar" class="avatar av-0"></div>
           <div>
-            <div id="user-greeting" class="hero-label">Your balance</div>
-            <div id="user-fullname" class="muted" style="font-size:12.5px;"></div>
+            <div id="user-greeting" class="stage-label">Your balance</div>
+            <div id="user-fullname" class="stage-sub"></div>
           </div>
         </div>
-        <div id="user-balance" class="hero-amount" style="margin-bottom:4px;">रु 0</div>
+        <div id="user-balance" class="stage-amount">रु 0</div>
       </div>
 
-      <div class="section-row">
-        <h2 class="section-title">Your History</h2>
-        <span id="user-log-count" class="section-meta"></span>
-      </div>
+      <div class="content-sheet">
+        <div class="sheet-head">
+          <h2 class="sheet-title">Transactions</h2>
+          <span id="user-log-count" class="sheet-meta"></span>
+        </div>
 
-      <div class="search-wrap" style="margin-bottom:12px;">
-        <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
-          <circle cx="11" cy="11" r="7"/>
-          <line x1="21" y1="21" x2="16.65" y2="16.65"/>
-        </svg>
-        <input id="user-search" type="search" placeholder="Search your logs..." />
-      </div>
+        <div class="search-wrap" style="margin-bottom:14px;">
+          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <circle cx="11" cy="11" r="7"/>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          </svg>
+          <input id="user-search" type="search" placeholder="Search your logs..." />
+        </div>
 
-      <div id="user-history-list" class="history-list"></div>
-    </main>
+        <div id="user-history-list" class="history-list"></div>
+      </div>
+    </div>
 
     <!-- ==================== ADMIN VIEW ==================== -->
-    <main id="admin-view" class="hidden">
+    <div id="admin-view" class="hidden">
       <!-- TAB 1: HOME / BALANCES -->
       <section id="tab-balances" class="tab-panel active">
-        <div class="hero-card">
-          <div class="hero-label">Total owed to you</div>
-          <div id="total-owed" class="hero-amount">रु 0</div>
-          <div class="hero-actions">
-            <button id="btn-hero-add" class="hero-cta">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+        <div class="hero-stage">
+          <div class="card-edge-stack" aria-hidden="true">
+            <span class="edge-layer l1"></span>
+            <span class="edge-layer l2"></span>
+            <span class="edge-layer l3"></span>
+          </div>
+
+          <div class="stage-label">Total balance</div>
+          <div id="total-owed" class="stage-amount">रु 0</div>
+
+          <div class="stage-pills">
+            <button id="btn-hero-add" class="stage-pill primary">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
                 <line x1="12" y1="5" x2="12" y2="19"/>
                 <line x1="5" y1="12" x2="19" y2="12"/>
               </svg>
-              Add Expense
+              Add
             </button>
-            <button id="btn-hero-pay" class="hero-cta secondary">Record Payment</button>
+            <button id="btn-hero-pay" class="stage-pill glass">Payment</button>
+          </div>
+
+          <!-- Glass Activity Summary Strip (inspired by Pinterest reference) -->
+          <div class="glass-strip">
+            <div>
+              <div class="strip-label">Recent activity</div>
+              <div id="strip-recent-val" class="strip-val">5 friends</div>
+            </div>
+            <div id="strip-avatars" class="avatar-cluster"></div>
           </div>
         </div>
 
-        <div class="section-row">
-          <h2 class="section-title">Friends</h2>
-          <span id="friends-count" class="section-meta">5 people</span>
+        <!-- Elevated Curved Bottom Sheet -->
+        <div class="content-sheet">
+          <div class="sheet-head">
+            <h2 class="sheet-title">Friends</h2>
+            <span id="friends-count" class="sheet-meta">5 accounts</span>
+          </div>
+          <div id="balances-list" class="clean-list"></div>
         </div>
-
-        <div id="balances-list" class="card list-card"></div>
       </section>
 
       <!-- TAB 2: ADD EXPENSE -->
       <section id="tab-add" class="tab-panel">
-        <div class="quick-bar">
-          <svg class="quick-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
-          </svg>
-          <input id="quick-type-input" type="text" placeholder='Quick: "momo 560 all" or "k 55 h 65 khaja"' autocomplete="off" />
-          <button type="button" id="btn-quick-fill" class="quick-fill-btn">Fill</button>
-        </div>
-
-        <div class="segmented" role="tablist">
-          <button class="seg-btn active" data-mode="custom">Custom</button>
-          <button class="seg-btn" data-mode="split">Split</button>
-          <button class="seg-btn" data-mode="payment">Payment</button>
-        </div>
-
-        <!-- MODE A: Custom -->
-        <div id="mode-custom" class="mode-panel active">
-          <div class="card list-card">
-            <div class="card-toolbar">
-              <span id="custom-total" class="toolbar-total">Total: रु 0</span>
-              <div class="toolbar-actions">
-                <button type="button" id="btn-repeat-last" class="text-btn">Repeat last</button>
-                <button type="button" id="btn-clear-custom" class="text-btn muted-btn">Clear</button>
-              </div>
-            </div>
-            <div id="custom-inputs"></div>
+        <div class="content-sheet full-sheet">
+          <div class="sheet-head" style="margin-bottom:14px;">
+            <h2 class="sheet-title">Record Entry</h2>
           </div>
-          <div class="card compact-row">
-            <div class="friend-label-col">
-              <span class="mini-av"><img src="avatars/me.jpg?v=25" alt="Me" class="avatar-img" /></span>
-              <div>
-                <label for="custom-me" class="row-title">My share</label>
-                <span class="row-sub">Optional personal cost</span>
-              </div>
-            </div>
-            <input id="custom-me" type="number" inputmode="decimal" step="any" placeholder="0" class="amt-input" />
+
+          <div class="quick-bar">
+            <svg class="quick-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+            </svg>
+            <input id="quick-type-input" type="text" placeholder='Quick: "momo 560 all" or "k 55 h 65 khaja"' autocomplete="off" />
+            <button type="button" id="btn-quick-fill" class="quick-fill-btn">Fill</button>
           </div>
-        </div>
 
-        <!-- MODE B: Split -->
-        <div id="mode-split" class="mode-panel">
-          <div class="card padded">
-            <div class="split-top">
-              <div class="mini-toggle">
-                <button type="button" class="mini-btn active" data-split-type="total">Total Bill</button>
-                <button type="button" class="mini-btn" data-split-type="perPerson">Per Person</button>
-              </div>
-              <button type="button" id="btn-whole-rupees" class="round-pill active" title="Round to whole rupees">Whole रु</button>
-            </div>
-            <div class="amount-box">
-              <span class="currency-sign">रु</span>
-              <input id="split-amount" type="number" inputmode="decimal" step="any" placeholder="0" class="big-input" />
-            </div>
-
-            <div class="field-label">Split between</div>
-            <div id="split-chips" class="chip-grid"></div>
-
-            <div class="field-label">Paid by</div>
-            <div id="payer-chips" class="chip-grid"></div>
+          <div class="segmented" role="tablist">
+            <button class="seg-btn active" data-mode="custom">Custom</button>
+            <button class="seg-btn" data-mode="split">Split</button>
+            <button class="seg-btn" data-mode="payment">Payment</button>
           </div>
-        </div>
 
-        <!-- MODE C: Payment -->
-        <div id="mode-payment" class="mode-panel">
-          <div class="card padded">
-            <div class="field-label" style="margin-top:0;">Received from</div>
-            <div id="payment-chips" class="chip-grid"></div>
+          <!-- MODE A: Custom -->
+          <div id="mode-custom" class="mode-panel active">
+            <div class="card list-card">
+              <div class="card-toolbar">
+                <span id="custom-total" class="toolbar-total">Total: रु 0</span>
+                <div class="toolbar-actions">
+                  <button type="button" id="btn-repeat-last" class="text-btn">Repeat last</button>
+                  <button type="button" id="btn-clear-custom" class="text-btn muted-btn">Clear</button>
+                </div>
+              </div>
+              <div id="custom-inputs"></div>
+            </div>
+            <div class="card compact-row">
+              <div class="friend-label-col">
+                <span class="mini-av"><img src="avatars/me.jpg?v=25" alt="Me" class="avatar-img" /></span>
+                <div>
+                  <label for="custom-me" class="row-title">My share</label>
+                  <span class="row-sub">Optional personal cost</span>
+                </div>
+              </div>
+              <input id="custom-me" type="number" inputmode="decimal" step="any" placeholder="0" class="amt-input" />
+            </div>
+          </div>
 
-            <div class="payment-row">
-              <div class="amount-box compact">
+          <!-- MODE B: Split -->
+          <div id="mode-split" class="mode-panel">
+            <div class="card padded">
+              <div class="split-top">
+                <div class="mini-toggle">
+                  <button type="button" class="mini-btn active" data-split-type="total">Total Bill</button>
+                  <button type="button" class="mini-btn" data-split-type="perPerson">Per Person</button>
+                </div>
+                <button type="button" id="btn-whole-rupees" class="round-pill active" title="Round to whole rupees">Whole रु</button>
+              </div>
+              <div class="amount-box">
                 <span class="currency-sign">रु</span>
-                <input id="payment-amount" type="number" inputmode="decimal" step="any" placeholder="0" class="big-input" />
+                <input id="split-amount" type="number" inputmode="decimal" step="any" placeholder="0" class="big-input" />
               </div>
-              <button type="button" id="btn-full-balance" class="btn-soft">Full</button>
+
+              <div class="field-label">Split between</div>
+              <div id="split-chips" class="chip-grid"></div>
+
+              <div class="field-label">Paid by</div>
+              <div id="payer-chips" class="chip-grid"></div>
             </div>
-            <div id="payment-current-bal" class="settlement-hint"></div>
           </div>
+
+          <!-- MODE C: Payment -->
+          <div id="mode-payment" class="mode-panel">
+            <div class="card padded">
+              <div class="field-label" style="margin-top:0;">Received from</div>
+              <div id="payment-chips" class="chip-grid"></div>
+
+              <div class="payment-row">
+                <div class="amount-box compact">
+                  <span class="currency-sign">रु</span>
+                  <input id="payment-amount" type="number" inputmode="decimal" step="any" placeholder="0" class="big-input" />
+                </div>
+                <button type="button" id="btn-full-balance" class="btn-soft">Full</button>
+              </div>
+              <div id="payment-current-bal" class="settlement-hint"></div>
+            </div>
+          </div>
+
+          <!-- Shared Remarks -->
+          <div class="card padded">
+            <label class="field-label" for="entry-remarks" style="margin-top:0;">Note</label>
+            <input id="entry-remarks" type="text" placeholder="e.g. khaja, momo, canteen, taxi" />
+            <div id="remark-presets" class="preset-row"></div>
+          </div>
+
+          <!-- Live Preview -->
+          <div id="entry-preview" class="preview-card hidden"></div>
+
+          <!-- Submit -->
+          <button id="btn-submit" class="btn-primary btn-large">Save Expense</button>
         </div>
-
-        <!-- Shared Remarks -->
-        <div class="card padded">
-          <label class="field-label" for="entry-remarks" style="margin-top:0;">Note</label>
-          <input id="entry-remarks" type="text" placeholder="e.g. khaja, momo, canteen, taxi" />
-          <div id="remark-presets" class="preset-row"></div>
-        </div>
-
-        <!-- Live Preview -->
-        <div id="entry-preview" class="preview-card hidden"></div>
-
-        <!-- Submit -->
-        <button id="btn-submit" class="btn-primary btn-large">Save Expense</button>
       </section>
 
       <!-- TAB 3: HISTORY -->
       <section id="tab-history" class="tab-panel">
-        <div class="history-controls">
-          <div class="search-wrap">
-            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
-              <circle cx="11" cy="11" r="7"/>
-              <line x1="21" y1="21" x2="16.65" y2="16.65"/>
-            </svg>
-            <input id="history-search" type="search" placeholder="Search notes or dates..." />
+        <div class="content-sheet full-sheet">
+          <div class="sheet-head" style="margin-bottom:12px;">
+            <h2 class="sheet-title">Transactions</h2>
           </div>
-          <div id="history-filter-chips" class="preset-row"></div>
-        </div>
 
-        <div id="friend-banner" class="friend-banner hidden">
-          <div class="friend-banner-left">
-            <div id="fb-avatar" class="avatar av-0">K</div>
-            <div>
-              <div id="fb-name" class="friend-name">Kaushal</div>
-              <div id="fb-bal" class="fb-balance">रु 0</div>
+          <div class="history-controls">
+            <div class="search-wrap">
+              <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+                <circle cx="11" cy="11" r="7"/>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+              </svg>
+              <input id="history-search" type="search" placeholder="Search notes or dates..." />
+            </div>
+            <div id="history-filter-chips" class="preset-row"></div>
+          </div>
+
+          <div id="friend-banner" class="friend-banner hidden">
+            <div class="friend-banner-left">
+              <div id="fb-avatar" class="avatar av-0">K</div>
+              <div>
+                <div id="fb-name" class="friend-name">Kaushal</div>
+                <div id="fb-bal" class="fb-balance">रु 0</div>
+              </div>
+            </div>
+            <div class="friend-banner-actions">
+              <button type="button" id="btn-fb-copy" class="fb-btn">Copy</button>
+              <button type="button" id="btn-fb-settle" class="fb-btn primary">Settle</button>
             </div>
           </div>
-          <div class="friend-banner-actions">
-            <button type="button" id="btn-fb-copy" class="fb-btn">Copy</button>
-            <button type="button" id="btn-fb-settle" class="fb-btn primary">Settle</button>
+
+          <div id="undo-banner" class="undo-banner hidden">
+            <span id="undo-text">Last entry saved</span>
+            <button id="btn-undo" class="btn-danger-sm">Undo</button>
           </div>
-        </div>
 
-        <div id="undo-banner" class="undo-banner hidden">
-          <span id="undo-text">Last entry saved</span>
-          <button id="btn-undo" class="btn-danger-sm">Undo</button>
+          <div id="history-list" class="history-list"></div>
         </div>
-
-        <div id="history-list" class="history-list"></div>
       </section>
-    </main>
+    </div>
 
-    <!-- Native Bottom Tab Bar (Admin Only) -->
-    <nav id="admin-tabbar" class="tabbar hidden" aria-label="Primary Navigation">
-      <button class="nav-btn active" data-tab="balances">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1V9.5z"/>
+    <!-- Floating Dark Capsule Dock (inspired by Pinterest reference) -->
+    <nav id="admin-tabbar" class="floating-capsule hidden" aria-label="Primary Navigation">
+      <button class="cap-btn active" data-tab="balances" aria-label="Home">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 10L12 3l9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1V10z"/>
         </svg>
-        <span>Home</span>
       </button>
-      <button class="nav-btn nav-add" data-tab="add">
-        <span class="add-pill">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round">
-            <line x1="12" y1="5" x2="12" y2="19"/>
-            <line x1="5" y1="12" x2="19" y2="12"/>
-          </svg>
-        </span>
-        <span>Add</span>
-      </button>
-      <button class="nav-btn" data-tab="history">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="12" cy="12" r="9"/>
-          <polyline points="12 7 12 12 15.5 14"/>
+      <button class="cap-btn cap-add" data-tab="add" aria-label="Add Expense">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+          <line x1="12" y1="5" x2="12" y2="19"/>
+          <line x1="5" y1="12" x2="19" y2="12"/>
         </svg>
-        <span>History</span>
+      </button>
+      <button class="cap-btn" data-tab="history" aria-label="History">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="4" width="18" height="16" rx="2.5"/>
+          <line x1="7" y1="9" x2="17" y2="9"/>
+          <line x1="7" y1="13" x2="13" y2="13"/>
+        </svg>
       </button>
     </nav>
   </div>
@@ -431,8 +463,8 @@
           Fetch the latest version of Lunch Tracker? Your login and any unsynced offline entries stay completely safe.
         </p>
         <div class="confirm-actions">
-          <button type="button" id="btn-cancel-update" class="hero-cta secondary">Cancel</button>
-          <button type="button" id="btn-confirm-update" class="hero-cta">Update Now</button>
+          <button type="button" id="btn-cancel-update" class="btn-cancel">Cancel</button>
+          <button type="button" id="btn-confirm-update" class="btn-primary">Update Now</button>
         </div>
       </div>
     </div>
@@ -444,6 +476,6 @@
   <script src="idb.js?v=23"></script>
   <script src="config.js?v=25"></script>
   <script src="calc.js?v=26"></script>
-  <script src="app.js?v=26"></script>
+  <script src="app.js?v=28"></script>
 </body>
 </html>
