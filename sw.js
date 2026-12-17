@@ -1,24 +1,24 @@
 importScripts("./idb.js");
 
-const CACHE_NAME = "lunch-tracker-v30";
+const CACHE_NAME = "lunch-tracker-v32";
 const SYNC_TAG = "sync-lunch-queue";
 const LOCK_NAME = "lunch_outbox_sync";
 const SHELL_ASSETS = [
   "./",
   "./index.html",
-  "./style.css?v=30",
+  "./style.css?v=32",
   "./idb.js?v=23",
-  "./config.js?v=25",
+  "./config.js?v=31",
   "./calc.js?v=30",
-  "./app.js?v=30",
+  "./app.js?v=31",
   "./manifest.json",
   "./icon.svg?v=14",
-  "./avatars/me.jpg?v=25",
-  "./avatars/kaushal.jpg",
-  "./avatars/himans.jpg?v=17",
-  "./avatars/biraj.jpg?v=18",
-  "./avatars/tirtha.jpg",
-  "./avatars/prince.jpg",
+  "./avatars/ink/me.jpg?v=31",
+  "./avatars/ink/kaushal.jpg?v=31",
+  "./avatars/ink/himans.jpg?v=31",
+  "./avatars/ink/biraj.jpg?v=31",
+  "./avatars/ink/tirtha.jpg?v=31",
+  "./avatars/ink/prince.jpg?v=31",
 ];
 
 self.addEventListener("install", (event) => {

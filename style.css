@@ -357,6 +357,7 @@ body {
 }
 
 .topbar-avatar {
+  background: #F4F4F4;
   width: 42px;
   height: 42px;
   border-radius: 50%;
@@ -429,25 +430,26 @@ body {
 /* ==================== DARK HERO STAGE ==================== */
 .hero-stage {
   position: relative;
-  padding: 34px 20px 42px;
+  padding: 50px 20px 58px;
   color: #FFFFFF;
-  overflow: hidden;
+  overflow-x: clip;
+  overflow-y: visible;
 }
 
 /* Signature stacked colorful card edges peeking on the right */
 .card-edge-stack {
   position: absolute;
   right: -12px;
-  top: 28px;
-  width: 62px;
-  height: 144px;
+  top: 42px;
+  width: 64px;
+  height: 168px;
   pointer-events: none;
 }
 .edge-layer {
   position: absolute;
   top: 0;
   bottom: 0;
-  width: 46px;
+  width: 48px;
   border-radius: 18px 0 0 18px;
 }
 .edge-layer.l1 { right: 28px; background: var(--stage-edge-1); opacity: 0.95; }
@@ -455,7 +457,7 @@ body {
 .edge-layer.l3 { right: 0;    background: var(--stage-edge-3); }
 
 .stage-label {
-  font-size: 14.5px;
+  font-size: 15px;
   font-weight: 500;
   color: rgba(255, 255, 255, 0.62);
 }
@@ -465,14 +467,14 @@ body {
 }
 
 .stage-amount {
-  font-size: 54px;
+  font-size: 60px;
   font-weight: 700;
   letter-spacing: -0.04em;
-  line-height: 1.05;
-  margin: 10px 0 26px;
+  line-height: 1.04;
+  margin: 12px 0 32px;
   color: #FFFFFF;
   font-variant-numeric: tabular-nums;
-  padding-right: 52px;
+  padding-right: 54px;
 }
 .stage-amount .amt-dec {
   color: rgba(255, 255, 255, 0.44);
@@ -633,10 +635,12 @@ body {
 }
 
 .avatar {
-  width: 44px;
-  height: 44px;
+  width: 46px;
+  height: 46px;
   border-radius: 50%;
   overflow: hidden;
+  border: 1.5px solid var(--border);
+  background: #F4F4F4;
   display: grid;
   place-items: center;
   font-weight: 700;
