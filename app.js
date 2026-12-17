@@ -219,6 +219,18 @@
     });
   }
 
+  function formatHeroAmountHtml(value, showPlus = false) {
+    let n = Number(value) || 0;
+    if (Math.abs(n) < 0.005) n = 0;
+    const sign = n < 0 ? "-" : showPlus && n > 0 ? "+" : "";
+    const abs = Math.abs(n);
+    const whole = Math.floor(abs);
+    const cents = Math.round((abs - whole) * 100);
+    const wholeStr = whole.toLocaleString("en-IN");
+    const decStr = cents > 0 ? `.${String(cents).padStart(2, "0")}` : ".00";
+    return `${sign}रु ${wholeStr}<span class="amt-dec">${decStr}</span>`;
+  }
+
   // ==================== THEME ====================
   function applyTheme(theme) {
     const isDark = theme === "dark";
@@ -228,7 +240,7 @@
       document.documentElement.removeAttribute("data-theme");
     }
     const meta = $("meta-theme-color");
-    if (meta) meta.setAttribute("content", isDark ? "#0E0F0C" : "#F2F5F7");
+    if (meta) meta.setAttribute("content", "#101214");
   }
 
   function toggleTheme() {
@@ -490,8 +502,8 @@
     $("user-avatar").innerHTML = friendAvatarHtml(u.key, u.label);
     $("user-greeting").textContent = `Hi ${u.label}, your balance`;
     const balEl = $("user-balance");
-    balEl.textContent = (myBal > 0 ? "+" : "") + formatRs(myBal);
-    balEl.style.color = myBal < 0 ? "var(--neg)" : myBal > 0 ? "var(--pos)" : "var(--ink)";
+    balEl.innerHTML = formatHeroAmountHtml(myBal, true);
+    balEl.style.color = myBal < 0 ? "#FF8080" : myBal > 0 ? "var(--accent)" : "#FFFFFF";
     $("user-fullname").textContent = u.fullName || "";
 
     const q = state.userSearchQuery.trim().toLowerCase();
@@ -598,8 +610,41 @@
         }));
 
     const total = round2(items.reduce((s, x) => s + (Number(x.balance) || 0), 0));
-    $("total-owed").textContent = formatRs(total);
-    $("friends-count").textContent = `${items.length} people`;
+    $("total-owed").innerHTML = formatHeroAmountHtml(total);
+    $("friends-count").textContent = `${items.length} accounts`;
+
+    // Glass Activity Strip: recent expense volume + overlapping friend avatar cluster
+    const recentSpend = round2(
+      state.logs.slice(0, 15).reduce((sum, l) => {
+        const posRow = Object.values(l.amounts || {}).reduce(
+          (s, v) => s + (Number(v) > 0 ? Number(v) : 0),
+          0
+        );
+        return sum + posRow + (Number(l.me) > 0 ? Number(l.me) : 0);
+      }, 0)
+    );
+    const stripVal = $("strip-recent-val");
+    if (stripVal) {
+      stripVal.textContent = recentSpend > 0 ? formatRs(recentSpend) : `${items.length} active`;
+    }
+    const cluster = $("strip-avatars");
+    if (cluster) {
+      cluster.innerHTML = "";
+      items.forEach((item) => {
+        const av = document.createElement("div");
+        av.className = "cluster-av";
+        av.title = `${item.label}: ${formatRs(item.balance)}`;
+        av.innerHTML = friendAvatarHtml(item.key, item.label);
+        av.addEventListener("click", () => {
+          haptic(8);
+          state.historyFilter = item.key;
+          renderHistoryFilterChips();
+          renderHistory();
+          switchTab("history");
+        });
+        cluster.appendChild(av);
+      });
+    }
 
     list.innerHTML = "";
     items.forEach((item) => {
@@ -610,7 +655,10 @@
       row.className = "balance-row";
       row.innerHTML = `
         <div class="friend-meta">
-          <div class="avatar av-${idx}">${friendAvatarHtml(item.key, item.label)}</div>
+          <div class="avatar-wrap">
+            <div class="avatar av-${idx}">${friendAvatarHtml(item.key, item.label)}</div>
+            <span class="status-dot ${cls}"></span>
+          </div>
           <div>
             <div class="friend-name">${escapeHtml(item.label)}</div>
             <div class="friend-sub">${escapeHtml(item.fullName || "")}</div>
@@ -618,9 +666,6 @@
         </div>
         <div class="balance-right">
           <div class="balance-val ${cls}">${formatRs(bal)}</div>
-          <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <polyline points="9 18 15 12 9 6"/>
-          </svg>
         </div>
       `;
       row.addEventListener("click", () => {
@@ -1309,7 +1354,7 @@
     state.activeTab = tab;
     document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
     $(`tab-${tab}`).classList.add("active");
-    document.querySelectorAll(".nav-btn").forEach((b) => {
+    document.querySelectorAll(".cap-btn").forEach((b) => {
       b.classList.toggle("active", b.dataset.tab === tab);
     });
   }
@@ -1333,7 +1378,7 @@
       renderUserView();
     });
 
-    document.querySelectorAll(".nav-btn").forEach((btn) => {
+    document.querySelectorAll(".cap-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         haptic(6);
         switchTab(btn.dataset.tab);

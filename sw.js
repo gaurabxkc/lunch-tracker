@@ -1,16 +1,16 @@
 importScripts("./idb.js");
 
-const CACHE_NAME = "lunch-tracker-v27";
+const CACHE_NAME = "lunch-tracker-v28";
 const SYNC_TAG = "sync-lunch-queue";
 const LOCK_NAME = "lunch_outbox_sync";
 const SHELL_ASSETS = [
   "./",
   "./index.html",
-  "./style.css?v=27",
+  "./style.css?v=28",
   "./idb.js?v=23",
   "./config.js?v=25",
   "./calc.js?v=26",
-  "./app.js?v=26",
+  "./app.js?v=28",
   "./manifest.json",
   "./icon.svg?v=14",
   "./avatars/me.jpg?v=25",
